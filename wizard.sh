@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+
+if ! command -v colab >/dev/null; then
+  if ! command -v uv >/dev/null; then
+    printf '首次运行需要 uv 来安装 Google Colab CLI。\n'
+    read -r -p '从 Astral 官方站点下载并安装 uv？[y/N] ' answer
+    case "$answer" in
+      y|Y) curl -fsSL https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$HOME/.local/bin" sh ;;
+      *) exit 0 ;;
+    esac
+  fi
+  echo '正在安装 Google Colab CLI…'
+  uv tool install google-colab-cli
+  export PATH="$(uv tool dir --bin):$PATH"
+fi
+
+printf '\n首次使用时，打开 CLI 打印的 Google 链接，用 Google AI Pro 账号授权，再把授权码粘贴回此处。\n'
+colab usage
+if [[ "${1:-}" == usage ]]; then
+  exit 0
+fi
+for tool in ssh ssh-keygen curl; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "请先在当前系统安装 $tool。Ubuntu/WSL 可运行 sudo apt install openssh-client curl。" >&2
+    exit 1
+  fi
+done
+printf '\n请输入公开的 Hugging Face 聊天模型 ID，GGUF 用 owner/model:量化类型。\n'
+while true; do
+  read -r -p '模型 ID [huihui-ai/Huihui-Qwen3-8B-abliterated-v2]: ' model
+  model="${model:-huihui-ai/Huihui-Qwen3-8B-abliterated-v2}"
+  if [[ "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ]]; then
+    if [[ "$model" == *-[Gg][Gg][Uu][Ff] ]]; then
+      echo "GGUF 需要指定量化类型，例如在仓库 ID 后添加 :Q4_K。"
+      continue
+    fi
+    break
+  fi
+  echo '请输入 owner/model 格式的模型 ID。'
+done
+
+tokenizer=""
+if [[ "$model" == *:* ]]; then
+  read -r -p 'Tokenizer 仓库 ID（GGUF 建议填写原始模型仓库）: ' tokenizer
+fi
+
+read -r -p 'GPU [L4，可填 T4/G4/A100/H100]: ' gpu
+read -r -p '本地端口 [8000]: ' port
+export COLAB_USAGE_CHECKED=1
+exec ./gpu-chat.sh "${gpu:-L4}" "$model" "${port:-8000}" "$tokenizer"

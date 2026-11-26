@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+'use strict';
+
+const { spawn, spawnSync } = require('node:child_process');
+const { join } = require('node:path');
+
+const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+  console.log('colab-hf-chat [usage]\n\n交互启动 Colab GPU 模型，或用 usage 查询剩余 CU。');
+  process.exit(0);
+}
+if (args.length > 1 || (args.length === 1 && args[0] !== 'usage')) {
+  console.error('用法: colab-hf-chat [usage]');
+  process.exit(2);
+}
+
+const windows = process.platform === 'win32';
+if (!windows && !['linux', 'darwin'].includes(process.platform)) {
+  console.error('支持 Linux、macOS，以及安装了 WSL 的 Windows。');
+  process.exit(1);
+}
+let script = join(__dirname, 'wizard.sh');
+if (windows) {
+  const result = spawnSync('wsl.exe', ['--exec', 'wslpath', '-a', script], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0 || !result.stdout.trim().startsWith('/')) {
+    console.error('请先运行 wsl --install，并打开 Linux 发行版完成初始化。');
+    if (result.stderr) console.error(result.stderr.trim());
+    process.exit(1);
+  }
+  script = result.stdout.trim();
+}
+const child = windows
+  ? spawn('wsl.exe', ['--exec', 'bash', script, ...args], { stdio: 'inherit' })
+  : spawn('bash', [script, ...args], { stdio: 'inherit' });
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.once(signal, () => {
+    if (!windows) child.kill(signal);
+  });
+}
+child.once('error', (error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
+child.once('exit', (code, signal) => {
+  const signalExit = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+  process.exitCode = code ?? signalExit[signal] ?? 1;
+});
