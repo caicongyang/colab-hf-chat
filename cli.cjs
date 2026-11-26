@@ -32,8 +32,12 @@ if (windows) {
   }
   script = result.stdout.trim();
 }
+const env = { ...process.env };
+if (windows && env.COLAB_HF_MAX_MODEL_LEN) {
+  env.WSLENV = [env.WSLENV, 'COLAB_HF_MAX_MODEL_LEN/u'].filter(Boolean).join(':');
+}
 const child = windows
-  ? spawn('wsl.exe', ['--exec', 'bash', script, ...args], { stdio: 'inherit' })
+  ? spawn('wsl.exe', ['--exec', 'bash', script, ...args], { stdio: 'inherit', env })
   : spawn('bash', [script, ...args], { stdio: 'inherit' });
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {

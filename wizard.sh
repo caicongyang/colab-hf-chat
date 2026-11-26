@@ -30,8 +30,8 @@ for tool in ssh ssh-keygen curl; do
 done
 printf '\n请输入公开的 Hugging Face 聊天模型 ID，GGUF 用 owner/model:量化类型。\n'
 while true; do
-  read -r -p '模型 ID [huihui-ai/Huihui-Qwen3-8B-abliterated-v2]: ' model
-  model="${model:-huihui-ai/Huihui-Qwen3-8B-abliterated-v2}"
+  read -r -p '模型 ID [huihui-ai/Huihui-Qwen3.5-4B-abliterated]: ' model
+  model="${model:-huihui-ai/Huihui-Qwen3.5-4B-abliterated}"
   if [[ "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ]]; then
     if [[ "$model" == *-[Gg][Gg][Uu][Ff] ]]; then
       echo "GGUF 需要指定量化类型，例如在仓库 ID 后添加 :Q4_K。"

@@ -2,9 +2,18 @@
 set -euo pipefail
 
 gpu="${1:-L4}"
-model="${2:-huihui-ai/Huihui-Qwen3-8B-abliterated-v2}"
+model="${2:-huihui-ai/Huihui-Qwen3.5-4B-abliterated}"
 port="${3:-8000}"
 tokenizer="${4:-}"
+default_context=4096
+if [[ "$model" == huihui-ai/Huihui-Qwen3.5-4B-abliterated ]]; then
+  default_context=65536
+fi
+max_model_len="${COLAB_HF_MAX_MODEL_LEN:-$default_context}"
+if [[ ! "$max_model_len" =~ ^[1-9][0-9]{0,8}$ ]]; then
+  echo "COLAB_HF_MAX_MODEL_LEN 必须是正整数。" >&2
+  exit 2
+fi
 if [[ ! "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ||
       ( -n "$tokenizer" && ! "$tokenizer" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+$ ) ||
       ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] ||
@@ -60,7 +69,7 @@ ssh -F /dev/null -T -i "$scratch/key" \
   -o ExitOnForwardFailure=yes \
   -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
   -L "127.0.0.1:$port:127.0.0.1:8000" \
-  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" <<'REMOTE' &
+  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" <<'REMOTE' &
 set -euo pipefail
 nvidia-smi
 python -m pip install --quiet uv
@@ -69,6 +78,8 @@ packages=(vllm)
 model_args=()
 if [[ "$1" == huihui-ai/Huihui-Qwen3-8B-abliterated-v2 ]]; then
   model_args+=(--enable-auto-tool-choice --tool-call-parser hermes)
+elif [[ "$1" == huihui-ai/Huihui-Qwen3.5-4B-abliterated ]]; then
+  model_args+=(--enable-auto-tool-choice --tool-call-parser qwen3_xml --reasoning-parser qwen3 --language-model-only)
 fi
 if [[ "$1" == *:* ]]; then
   packages+=(vllm-gguf-plugin)
@@ -79,7 +90,7 @@ fi
 python -m uv pip install --python /tmp/hf-chat/bin/python --torch-backend auto "${packages[@]}"
 exec /tmp/hf-chat/bin/vllm serve "$1" \
   --host 127.0.0.1 --port 8000 --dtype half \
-  --max-model-len 4096 --served-model-name "$1" "${model_args[@]+"${model_args[@]}"}"
+  --max-model-len "$3" --served-model-name "$1" "${model_args[@]+"${model_args[@]}"}"
 REMOTE
 
 ssh_pid=$!

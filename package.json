@@ -1,6 +1,6 @@
 {
   "name": "colab-hf-chat",
-  "version": "0.1.5",
+  "version": "0.1.7",
   "description": "Run Hugging Face chat models on Colab GPUs with vLLM, a localhost OpenAI-compatible API, and Colab compute-unit reporting.",
   "bin": {
     "colab-hf-chat": "cli.cjs"

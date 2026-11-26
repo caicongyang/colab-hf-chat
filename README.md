@@ -12,7 +12,7 @@ colab-hf-chat
 ```
 
 1. 首次使用时，按提示用自己的 Google 账号授权 Colab CLI。
-2. 输入公开的 Hugging Face 聊天模型 ID。默认使用 `huihui-ai/Huihui-Qwen3-8B-abliterated-v2`、L4 GPU 和本地端口 `8000`。
+2. 输入公开的 Hugging Face 聊天模型 ID。默认使用 `huihui-ai/Huihui-Qwen3.5-4B-abliterated`、L4 GPU、65,536 tokens 上下文和本地端口 `8000`。
 3. 看到 **API 已就绪** 后，将 OpenAI 兼容客户端的 Base URL 设为 `http://127.0.0.1:8000/v1`，模型填你输入的模型 ID。若客户端要求 API Key，可填 `local`。
 4. 使用结束后按 **Ctrl+C** 释放 GPU 会话。
 
@@ -28,13 +28,23 @@ API 就绪后，终端会显示本机 Base URL 和模型 ID。
 
 ![本地 API 已就绪](docs/images/api-ready.png)
 
+## 调整上下文长度
+
+默认模型的上下文上限为 65,536 tokens，并启用 Qwen3 XML 工具调用和 Qwen3 推理解析。选择其他模型时默认上限为 4096 tokens。启动时可以覆盖此设置，例如改为 8192。vLLM 会按模型限制和显存检查设置，输入与输出共享这个上限。
+
+```bash
+COLAB_HF_MAX_MODEL_LEN=8192 colab-hf-chat
+```
+
+在 Windows PowerShell 中运行 `$env:COLAB_HF_MAX_MODEL_LEN = '8192'`，再启动 CLI。
+
 ## 调用示例
 
 ```bash
 curl -fsS http://127.0.0.1:8000/v1/models
 curl -fsS http://127.0.0.1:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"huihui-ai/Huihui-Qwen3-8B-abliterated-v2","messages":[{"role":"user","content":"你好"}],"chat_template_kwargs":{"enable_thinking":false},"max_tokens":64}'
+  -d '{"model":"huihui-ai/Huihui-Qwen3.5-4B-abliterated","messages":[{"role":"user","content":"你好"}],"chat_template_kwargs":{"enable_thinking":false},"max_tokens":64}'
 ```
 
 ## 只查 Colab 额度
