@@ -18,6 +18,16 @@ colab-hf-chat
 
 首次启动会安装 vLLM 并下载模型权重。模型需受 vLLM 支持，并能放入所选 GPU 的显存。GPU 可用性由 Colab 决定。API 监听本机回环地址。
 
+## 运行截图
+
+终端显示 Colab 额度，并提示选择模型、GPU 和本地端口。
+
+![CLI 启动和 GPU 申请](docs/images/cli-startup.png)
+
+API 就绪后，终端会显示本机 Base URL 和模型 ID。
+
+![本地 API 已就绪](docs/images/api-ready.png)
+
 ## 调用示例
 
 ```bash
