@@ -2,10 +2,15 @@
 set -euo pipefail
 
 gpu="${1:-L4}"
-model="${2:-huihui-ai/Huihui-Qwen3.5-4B-abliterated}"
+model="${2:-unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS}"
 port="${3:-8000}"
 tokenizer="${4:-}"
+engine=vLLM
 default_context=4096
+if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:* ]]; then
+  engine=llama.cpp
+  default_context=32768
+fi
 if [[ "$model" == huihui-ai/Huihui-Qwen3.5-4B-abliterated ]]; then
   default_context=65536
 fi
@@ -59,17 +64,14 @@ created=1
 
 # Each argument is shell-escaped before embedding it in the OpenSSH proxy command.
 proxy="$(printf '%q ' "$colab" ssh --proxy-mode -s "$session" -i "$scratch/key")"
-printf 'Colab 会话 %s，模型 %s。正在启动 vLLM，等待本地端口 %s 就绪。\n' \
-  "$session" "$model" "$port"
-ssh -F /dev/null -T -i "$scratch/key" \
-  -o IdentitiesOnly=yes \
-  -o "ProxyCommand=$proxy" \
-  -o "UserKnownHostsFile=$scratch/known_hosts" \
-  -o StrictHostKeyChecking=accept-new \
-  -o ExitOnForwardFailure=yes \
-  -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-  -L "127.0.0.1:$port:127.0.0.1:8000" \
-  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" <<'REMOTE' &
+printf 'Colab 会话 %s，模型 %s。正在启动 %s，等待本地端口 %s 就绪。\n' \
+  "$session" "$model" "$engine" "$port"
+remote_script() {
+  if [[ "$engine" == llama.cpp ]]; then
+    cat "$(dirname "$0")/qwen4-server.sh"
+    return
+  fi
+  cat <<'REMOTE'
 set -euo pipefail
 nvidia-smi
 python -m pip install --quiet uv
@@ -92,10 +94,25 @@ exec /tmp/hf-chat/bin/vllm serve "$1" \
   --host 127.0.0.1 --port 8000 --dtype half \
   --max-model-len "$3" --served-model-name "$1" "${model_args[@]+"${model_args[@]}"}"
 REMOTE
+}
+
+ssh -F /dev/null -T -i "$scratch/key" \
+  -o IdentitiesOnly=yes \
+  -o "ProxyCommand=$proxy" \
+  -o "UserKnownHostsFile=$scratch/known_hosts" \
+  -o StrictHostKeyChecking=accept-new \
+  -o ExitOnForwardFailure=yes \
+  -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -L "127.0.0.1:$port:127.0.0.1:8000" \
+  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" < <(remote_script) &
 
 ssh_pid=$!
 base_url="http://127.0.0.1:$port/v1"
-deadline=$((SECONDS + 600))
+startup_timeout=600
+if [[ "$engine" == llama.cpp ]]; then
+  startup_timeout=1800
+fi
+deadline=$((SECONDS + startup_timeout))
 while kill -0 "$ssh_pid" 2>/dev/null; do
   if models="$(curl --noproxy '*' -fs --max-time 3 "$base_url/models")" &&
      printf '%s' "$models" | grep -Fq "\"$model\""; then
@@ -104,7 +121,7 @@ while kill -0 "$ssh_pid" 2>/dev/null; do
     exit
   fi
   if (( SECONDS >= deadline )); then
-    echo "等待 API 就绪超过 10 分钟，即将释放 GPU。" >&2
+    echo "等待 API 就绪超过 $((startup_timeout / 60)) 分钟，即将释放 GPU。" >&2
     exit 1
   fi
   sleep 3

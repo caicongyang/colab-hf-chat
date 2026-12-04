@@ -6,7 +6,7 @@ const { join } = require('node:path');
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
-  console.log('colab-hf-chat [usage]\n\n交互启动 Colab GPU 模型，或用 usage 查询剩余 CU。');
+  console.log('colab-hf-chat [usage]\n\n默认在 Colab L4 上通过 llama.cpp 启动 Qwen4-35B-A3B（UD-IQ4_XS）。\n使用 usage 查询剩余 CU。');
   process.exit(0);
 }
 if (args.length > 1 || (args.length === 1 && args[0] !== 'usage')) {

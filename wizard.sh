@@ -29,9 +29,10 @@ for tool in ssh ssh-keygen curl; do
   fi
 done
 printf '\n请输入公开的 Hugging Face 聊天模型 ID，GGUF 用 owner/model:量化类型。\n'
+default_model="unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS"
 while true; do
-  read -r -p '模型 ID [huihui-ai/Huihui-Qwen3.5-4B-abliterated]: ' model
-  model="${model:-huihui-ai/Huihui-Qwen3.5-4B-abliterated}"
+  read -r -p "模型 ID [$default_model]: " model
+  model="${model:-$default_model}"
   if [[ "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ]]; then
     if [[ "$model" == *-[Gg][Gg][Uu][Ff] ]]; then
       echo "GGUF 需要指定量化类型，例如在仓库 ID 后添加 :Q4_K。"
@@ -43,7 +44,7 @@ while true; do
 done
 
 tokenizer=""
-if [[ "$model" == *:* ]]; then
+if [[ "$model" == *:* && "$model" != unsloth/Qwen4-35B-A3B-GGUF:* ]]; then
   read -r -p 'Tokenizer 仓库 ID（GGUF 建议填写原始模型仓库）: ' tokenizer
 fi
 
