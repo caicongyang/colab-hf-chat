@@ -12,11 +12,11 @@ colab-hf-chat
 ```
 
 1. 首次使用时，按提示用自己的 Google 账号授权 Colab CLI。
-2. 输入公开的 Hugging Face 聊天模型 ID。默认使用 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`、L4 GPU、32,768 tokens 上下文和本地端口 `8000`。
-3. 看到 **API 已就绪** 后，将 OpenAI 兼容客户端的 Base URL 设为 `http://127.0.0.1:8000/v1`，模型填你输入的模型 ID。若客户端要求 API Key，可填 `local`。
+2. 在模型、后端、GPU 和端口提示处直接回车，使用 Strata、Qwen4-35B-A3B `UD-IQ4_XS`、L4、32,768 tokens 和本地端口 `8000`。后端选 `llama.cpp` 可用原方案。
+3. 看到 **API 已就绪** 后，将 OpenAI 兼容客户端的 Base URL 设为 `http://127.0.0.1:8000/v1`，模型填终端显示的 API 模型 ID。若客户端要求 API Key，可填 `local`。
 4. 使用结束后按 **Ctrl+C** 释放 GPU 会话。
 
-首次启动会安装推理引擎并下载模型权重。常规模型使用 vLLM，下文的 Qwen4 GGUF 配置使用 llama.cpp。GPU 可用性由 Colab 决定。API 监听本机回环地址。
+首次启动会安装推理引擎并下载模型权重。默认 Qwen4 配置可选 Strata 或 llama.cpp，其他已支持的模型仍按原路由启动。GPU 可用性由 Colab 决定。API 监听本机回环地址。
 
 ## 运行截图
 
@@ -44,7 +44,7 @@ COLAB_HF_MAX_MODEL_LEN=8192 colab-hf-chat
 curl -fsS http://127.0.0.1:8000/v1/models
 curl -fsS http://127.0.0.1:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS","messages":[{"role":"user","content":"你好"}],"reasoning_effort":"none","max_tokens":64}'
+  -d '{"model":"qwen4-35b-a3b-ud-iq4_xs","messages":[{"role":"user","content":"你好"}],"reasoning_effort":"none","max_tokens":64}'
 ```
 
 ## 只查 Colab 额度
@@ -55,25 +55,45 @@ colab-hf-chat usage
 
 显示剩余 CU、当前每小时消耗和活跃会话数。此命令不申请 GPU。
 
-本项目是独立 CLI，使用 [Google Colab CLI](https://github.com/googlecolab/google-colab-cli) 管理运行时，推理引擎支持 [llama.cpp](https://github.com/ggml-org/llama.cpp) 和 [vLLM](https://docs.vllm.ai/)。
+本项目是独立 CLI，使用 [Google Colab CLI](https://github.com/googlecolab/google-colab-cli) 管理运行时，推理引擎支持 [Strata](https://github.com/Niko1221/Strata)、[llama.cpp](https://github.com/ggml-org/llama.cpp) 和 [vLLM](https://docs.vllm.ai/)。
 
 ## GGUF 模型
 
 模型 ID 使用 `owner/model:quant_type`，例如 `huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF:Q4_K`。Tokenizer 提示处可填写对应的原始模型仓库，例如 `Qwen/Qwen3.8-27B`。这些模型使用 vLLM 的 GGUF 插件。启动是否成功取决于插件对模型架构和量化类型的支持，以及 GPU 显存。
 
-### 单张 L4 运行 Qwen4-35B-A3B
+## 单张 L4 运行 Qwen4-35B-A3B
 
-在向导里直接回车使用默认模型、L4 和 8000。也可以从源码目录运行：
+默认 Strata v0.2.27 使用 32,768 tokens、单路并发、int8 KV、CPU 视觉、MTP 和关闭思考。模型和推理引擎安装在 Colab 实例上。Strata 的 API 模型 ID 是 `qwen4-35b-a3b-ud-iq4_xs`。
+
+从源码目录可以直接启动，或通过环境变量预选 llama.cpp。
 
 ```bash
 ./gpu-chat.sh
+COLAB_HF_BACKEND=llama.cpp ./gpu-chat.sh
 ```
 
-此配置使用 CUDA 版 llama.cpp b12973，默认 32,768 tokens、单路并发、BF16 视觉模块、MTP 深度 2 和低档思考。模型与视觉模块合计约 33 GB，下载到 Colab 本地盘，n-gram 嵌入表按需从盘读取。API 仍通过本机 SSH 转发，客户端的模型 ID 填完整的 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`。
+交互 CLI 也可在后端提示中输入 `llama.cpp`。该后端使用 CUDA 版 llama.cpp b12973、BF16 视觉模块、MTP 深度 2 和低档思考。其 API 模型 ID 是 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，单次请求可用顶层字段 `"reasoning_effort": "none"` 关闭思考。
 
-默认保留低档思考。单次请求如需关闭思考，发送顶层字段 `"reasoning_effort": "none"` 即可。
+如需试用已验证的 256K Strata 配置，启动时将 `COLAB_HF_MAX_MODEL_LEN` 设为 `262144`。该配置使用 4-bit KV。32K 仍是默认窗口。
+
+```bash
+COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
+```
+
+## Colab L4 实测
+
+同一张 L4（23,034 MiB 可见显存）、同一量化和同一组请求。32K 测试关闭思考，两项生成测试均设 256 个输出 token 上限。结果来自单轮对照，代码用于测速，未执行生成的测试代码。
+
+| 32K 指标 | Strata | llama.cpp |
+| --- | ---: | ---: |
+| 中文生成 | 61.1 tok/s | 45.7 tok/s |
+| Python 代码生成 | 73.3 tok/s | 57.1 tok/s |
+| 文本首 token | 约 1.4 秒 | 约 1.4 秒 |
+| 红色图片识别 | 正确，2.23 秒 | 正确，1.50 秒 |
+
+256K 使用 Strata、4-bit KV、32K KV 驻留显存、CPU 视觉和 MTP。实际输入 **242,052 tokens**，端到端 **122.5 秒**，准确返回埋入的验证码。256K 全显存 int8 KV 和原帖的 RTX 3090 峰值速度未在 Colab L4 上验证。
 
 ### Colab 连接问题
 
-- `colab new` 返回 HTTP 503 时，运行时尚未就绪，可以稍后重试。
+- Colab 分配 GPU 返回 HTTP 503 时，CLI 会提示「Colab 暂时不可用」，可以稍后重新启动 CLI。
 - 分配成功后如果 `colab ssh` 返回 HTTP 403，检查本机 Colab CLI 是否包含 SSH 握手修复。该修复保留原有的账号授权和 SSH 密钥验证。[上游修复提案](https://github.com/googlecolab/google-colab-cli/pull/325)

@@ -48,6 +48,18 @@ if [[ "$model" == *:* && "$model" != unsloth/Qwen4-35B-A3B-GGUF:* ]]; then
   read -r -p 'Tokenizer 仓库 ID（GGUF 建议填写原始模型仓库）: ' tokenizer
 fi
 
+if [[ "$model" == "$default_model" ]]; then
+  backend_prompt="${COLAB_HF_BACKEND:-strata}"
+  while true; do
+    read -r -p "Qwen4 后端 [${backend_prompt}，可填 strata 或 llama.cpp]: " backend
+    backend="${backend:-$backend_prompt}"
+    case "$backend" in
+      strata|llama.cpp) export COLAB_HF_BACKEND="$backend"; break ;;
+    esac
+    echo "请输入 strata 或 llama.cpp。"
+  done
+fi
+
 read -r -p 'GPU [L4，可填 T4/G4/A100/H100]: ' gpu
 read -r -p '本地端口 [8000]: ' port
 export COLAB_USAGE_CHECKED=1

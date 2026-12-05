@@ -10,6 +10,17 @@ default_context=4096
 if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:* ]]; then
   engine=llama.cpp
   default_context=32768
+  if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS ]]; then
+    case "${COLAB_HF_BACKEND:-strata}" in
+      strata) engine=Strata ;;
+      llama.cpp) ;;
+      *) echo "COLAB_HF_BACKEND 必须是 strata 或 llama.cpp。" >&2; exit 2 ;;
+    esac
+  fi
+fi
+served_model="$model"
+if [[ "$engine" == Strata ]]; then
+  served_model=qwen4-35b-a3b-ud-iq4_xs
 fi
 if [[ "$model" == huihui-ai/Huihui-Qwen3.5-4B-abliterated ]]; then
   default_context=65536
@@ -59,18 +70,28 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 ssh-keygen -q -t ed25519 -N '' -f "$scratch/key"
-"$colab" new -s "$session" --gpu "$gpu"
-created=1
+if "$colab" new -s "$session" --gpu "$gpu" 2>"$scratch/allocate.err"; then
+  created=1
+  cat "$scratch/allocate.err" >&2
+else
+  allocation_status=$?
+  if grep -Eiq 'Service Unavailable|HTTP[[:space:]]+503([^0-9]|$)|503[[:space:]]+Server Error' "$scratch/allocate.err"; then
+    printf 'Colab 暂时不可用（HTTP 503），未能分配 %s。请稍后重新启动 CLI 再试。\n' "$gpu" >&2
+  else
+    cat "$scratch/allocate.err" >&2
+  fi
+  exit "$allocation_status"
+fi
 
 # Each argument is shell-escaped before embedding it in the OpenSSH proxy command.
 proxy="$(printf '%q ' "$colab" ssh --proxy-mode -s "$session" -i "$scratch/key")"
 printf 'Colab 会话 %s，模型 %s。正在启动 %s，等待本地端口 %s 就绪。\n' \
   "$session" "$model" "$engine" "$port"
 remote_script() {
-  if [[ "$engine" == llama.cpp ]]; then
-    cat "$(dirname "$0")/qwen4-server.sh"
-    return
-  fi
+  case "$engine" in
+    Strata) cat "$(dirname "$0")/strata-server.sh"; return ;;
+    llama.cpp) cat "$(dirname "$0")/qwen4-server.sh"; return ;;
+  esac
   cat <<'REMOTE'
 set -euo pipefail
 nvidia-smi
@@ -109,14 +130,14 @@ ssh -F /dev/null -T -i "$scratch/key" \
 ssh_pid=$!
 base_url="http://127.0.0.1:$port/v1"
 startup_timeout=600
-if [[ "$engine" == llama.cpp ]]; then
+if [[ "$engine" != vLLM ]]; then
   startup_timeout=1800
 fi
 deadline=$((SECONDS + startup_timeout))
 while kill -0 "$ssh_pid" 2>/dev/null; do
   if models="$(curl --noproxy '*' -fs --max-time 3 "$base_url/models")" &&
-     printf '%s' "$models" | grep -Fq "\"$model\""; then
-    printf '\nAPI 已就绪\nBase URL  %s\n模型       %s\nAPI Key    客户端必填时填 local\n按 Ctrl+C 停止并释放 GPU。\n\n' "$base_url" "$model"
+     printf '%s' "$models" | grep -Fq "\"$served_model\""; then
+    printf '\nAPI 已就绪\nBase URL  %s\n模型       %s\nAPI Key    客户端必填时填 local\n按 Ctrl+C 停止并释放 GPU。\n\n' "$base_url" "$served_model"
     wait "$ssh_pid"
     exit
   fi

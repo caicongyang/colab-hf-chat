@@ -6,7 +6,7 @@ const { join } = require('node:path');
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
-  console.log('colab-hf-chat [usage]\n\n默认在 Colab L4 上通过 llama.cpp 启动 Qwen4-35B-A3B（UD-IQ4_XS）。\n使用 usage 查询剩余 CU。');
+  console.log('colab-hf-chat [usage]\n\n默认在 Colab L4 上通过 Strata 启动 Qwen4-35B-A3B（UD-IQ4_XS）。\n使用 usage 查询剩余 CU。');
   process.exit(0);
 }
 if (args.length > 1 || (args.length === 1 && args[0] !== 'usage')) {
@@ -33,8 +33,10 @@ if (windows) {
   script = result.stdout.trim();
 }
 const env = { ...process.env };
-if (windows && env.COLAB_HF_MAX_MODEL_LEN) {
-  env.WSLENV = [env.WSLENV, 'COLAB_HF_MAX_MODEL_LEN/u'].filter(Boolean).join(':');
+if (windows) {
+  const forwarded = ['COLAB_HF_MAX_MODEL_LEN', 'COLAB_HF_BACKEND']
+    .filter((name) => env[name]).map((name) => name + '/u');
+  if (forwarded.length) env.WSLENV = [env.WSLENV, ...forwarded].filter(Boolean).join(':');
 }
 const child = windows
   ? spawn('wsl.exe', ['--exec', 'bash', script, ...args], { stdio: 'inherit', env })
