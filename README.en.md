@@ -4,6 +4,16 @@
 
 Run Hugging Face chat models on Google Colab GPUs and expose an OpenAI-compatible API locally over SSH port forwarding. The CLI automatically installs Google Colab CLI, guides you through Google authorization, and displays your remaining Compute Units (CU).
 
+## AI Agent Onboarding (One-Prompt Setup)
+
+If you use **Codex**, **Claude Code**, **Cursor**, or another coding agent, paste this single prompt to check prerequisites, install the CLI, and finish first-time setup:
+
+```text
+Install and initialize colab-hf-chat for me: first check Node.js 18+ and bash/curl/ssh (or initialized WSL 2 on Windows), run npm install -g colab-hf-chat --registry=https://registry.npmjs.org/, verify colab-hf-chat --help, then run colab-hf-chat usage to check Google Colab auth and remaining CU (if first-time login is required, show me the Google authorization URL and wait for my auth code). Once ready, give me the launch command (including optional HF_TOKEN for faster downloads) and how to connect my client to http://127.0.0.1:8000/v1. Reference: https://github.com/caicongyang/colab-hf-chat
+```
+
+The agent handles dependency checks, global installation, and Colab CLI setup automatically; on first run, you only need to open the Google authorization URL it prints and paste back the auth code.
+
 ## Installation & Quick Start
 
 Requires Node.js 18+. macOS and Linux use native Bash, `curl`, and OpenSSH. Windows uses an initialized WSL 2 Linux distribution with WSL localhost forwarding enabled.

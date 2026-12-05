@@ -4,6 +4,16 @@
 
 在 Google Colab GPU 上运行 Hugging Face 聊天模型，通过 SSH 转发在本机使用 OpenAI 兼容 API。CLI 可自动安装 Google Colab CLI、引导 Google 授权，并显示账户剩余 Compute Units（CU）。
 
+## AI Agent 一键上手（Onboarding）
+
+如果你正在使用 **Codex**、**Claude Code**、**Cursor** 或其他终端 AI Agent，直接发送下面这一条指令即可完成环境检查、安装与初始化：
+
+```text
+帮我安装并初始化 colab-hf-chat：先检查 Node.js 18+ 以及 bash/curl/ssh（Windows 需确认已初始化 WSL 2），然后执行 npm install -g colab-hf-chat --registry=https://registry.npmjs.org/ 安装 CLI 并验证 colab-hf-chat --help，再运行 colab-hf-chat usage 检查 Google Colab 授权与剩余 CU（如需首次授权，把 Google 授权链接发给我并等我贴回授权码），完成后告诉我启动命令（含可选 HF_TOKEN 加速方式）以及如何接入 http://127.0.0.1:8000/v1。参考：https://github.com/caicongyang/colab-hf-chat
+```
+
+Agent 会自动完成依赖检查、全局安装与 Colab CLI 配置；首次使用时，你只需点开它返回的 Google 授权链接并把授权码贴回即可。
+
 ## 安装和启动
 
 需要 Node.js 18+。macOS 和 Linux 使用本机 Bash、curl 和 OpenSSH。Windows 使用已初始化的 WSL 2 Linux 发行版，并需要 WSL 的 localhost 转发。
