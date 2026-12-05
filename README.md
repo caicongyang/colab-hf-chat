@@ -30,13 +30,13 @@ API 就绪后，终端会显示本机 Base URL 和模型 ID。
 
 ## 调整上下文长度
 
-默认 Qwen4 配置使用 32,768 tokens。手动选择 `huihui-ai/Huihui-Qwen3.5-4B-abliterated` 时使用 65,536 tokens，其他常规模型使用 4096 tokens。可通过环境变量覆盖。输入与输出共享这个上限。
+默认 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS` 配置使用 32,768 tokens，可通过环境变量覆盖（例如设为 `262144` 启用已验证的 256K Strata 配置）。输入与输出共享这个上限。
 
 ```bash
-COLAB_HF_MAX_MODEL_LEN=8192 colab-hf-chat
+COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
 ```
 
-在 Windows PowerShell 中运行 `$env:COLAB_HF_MAX_MODEL_LEN = '8192'`，再启动 CLI。
+在 Windows PowerShell 中运行 `$env:COLAB_HF_MAX_MODEL_LEN = '262144'`，再启动 CLI。
 
 ## 调用示例
 
@@ -59,7 +59,7 @@ colab-hf-chat usage
 
 ## GGUF 模型
 
-模型 ID 使用 `owner/model:quant_type`，例如 `huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF:Q4_K`。Tokenizer 提示处可填写对应的原始模型仓库，例如 `Qwen/Qwen3.8-27B`。这些模型使用 vLLM 的 GGUF 插件。启动是否成功取决于插件对模型架构和量化类型的支持，以及 GPU 显存。
+GGUF 模型 ID 使用 `owner/model:quant_type` 格式，最新实测通过的默认配置为 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`（使用 Strata 或 llama.cpp 后端）。如需运行其他自定义 GGUF 模型，将通过 vLLM 的 GGUF 插件启动，Tokenizer 提示处可填写对应的原始模型仓库；启动是否成功取决于插件对模型架构和量化类型的支持，以及 GPU 显存。
 
 ## 单张 L4 运行 Qwen4-35B-A3B
 
