@@ -1,5 +1,7 @@
 # colab-hf-chat
 
+**中文** | [English](README.en.md)
+
 在 Google Colab GPU 上运行 Hugging Face 聊天模型，通过 SSH 转发在本机使用 OpenAI 兼容 API。CLI 可自动安装 Google Colab CLI、引导 Google 授权，并显示账户剩余 Compute Units（CU）。
 
 ## 安装和启动
