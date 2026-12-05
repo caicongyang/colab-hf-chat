@@ -40,6 +40,16 @@ COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
 
 In Windows PowerShell, run `$env:COLAB_HF_MAX_MODEL_LEN = '262144'` before starting the CLI.
 
+## Faster Hugging Face Downloads
+
+The CLI enables `HF_XET_HIGH_PERFORMANCE=1` by default (`llama.cpp` and `vLLM` use `hf_xet` high-performance parallel transfers; Strata uses its built-in 16-connection ranged downloader). If Colab's shared IP hits anonymous rate limits, pass a free read-only Hugging Face token (optional — anonymous downloads continue to work when unset):
+
+```bash
+HF_TOKEN=hf_xxx colab-hf-chat
+```
+
+You can also set `HF_ENDPOINT` if you prefer a custom mirror. In Windows PowerShell, run `$env:HF_TOKEN = 'hf_xxx'` before starting the CLI.
+
 ## API Example
 
 ```bash

@@ -34,7 +34,7 @@ if (windows) {
 }
 const env = { ...process.env };
 if (windows) {
-  const forwarded = ['COLAB_HF_MAX_MODEL_LEN', 'COLAB_HF_BACKEND']
+  const forwarded = ['COLAB_HF_MAX_MODEL_LEN', 'COLAB_HF_BACKEND', 'HF_TOKEN', 'HF_ENDPOINT']
     .filter((name) => env[name]).map((name) => name + '/u');
   if (forwarded.length) env.WSLENV = [env.WSLENV, ...forwarded].filter(Boolean).join(':');
 }

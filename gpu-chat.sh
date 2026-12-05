@@ -88,6 +88,13 @@ proxy="$(printf '%q ' "$colab" ssh --proxy-mode -s "$session" -i "$scratch/key")
 printf 'Colab 会话 %s，模型 %s。正在启动 %s，等待本地端口 %s 就绪。\n' \
   "$session" "$model" "$engine" "$port"
 remote_script() {
+  printf 'export HF_XET_HIGH_PERFORMANCE=1\n'
+  if [[ -n "${HF_TOKEN:-}" ]]; then
+    printf 'export HF_TOKEN=%q\n' "$HF_TOKEN"
+  fi
+  if [[ -n "${HF_ENDPOINT:-}" ]]; then
+    printf 'export HF_ENDPOINT=%q\n' "$HF_ENDPOINT"
+  fi
   case "$engine" in
     Strata) cat "$(dirname "$0")/strata-server.sh"; return ;;
     llama.cpp) cat "$(dirname "$0")/qwen4-server.sh"; return ;;
@@ -97,7 +104,7 @@ set -euo pipefail
 nvidia-smi
 python -m pip install --quiet uv
 python -m uv venv /tmp/hf-chat
-packages=(vllm)
+packages=(vllm hf_xet)
 model_args=()
 if [[ "$1" == huihui-ai/Huihui-Qwen3-8B-abliterated-v2 ]]; then
   model_args+=(--enable-auto-tool-choice --tool-call-parser hermes)

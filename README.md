@@ -40,6 +40,16 @@ COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
 
 在 Windows PowerShell 中运行 `$env:COLAB_HF_MAX_MODEL_LEN = '262144'`，再启动 CLI。
 
+## 加速 Hugging Face 下载
+
+CLI 默认开启 `HF_XET_HIGH_PERFORMANCE=1`（`llama.cpp` 与 `vLLM` 使用 `hf_xet` 高性能并发下载，Strata 内置 16 并发分片下载）。如果 Colab 共享 IP 触发匿名限速，可提供免费的只读 Hugging Face Token（不设置也能正常匿名下载）：
+
+```bash
+HF_TOKEN=hf_xxx colab-hf-chat
+```
+
+如需指定镜像站，也可设置 `HF_ENDPOINT` 环境变量。在 Windows PowerShell 中运行 `$env:HF_TOKEN = 'hf_xxx'` 后再启动 CLI。
+
 ## 调用示例
 
 ```bash
