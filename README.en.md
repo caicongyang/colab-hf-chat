@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. On first run, follow the prompt to authorize Colab CLI with your Google account.
-2. Press Enter at the model, backend, GPU, and port prompts to use Strata, Qwen4-35B-A3B `UD-IQ4_XS`, an L4 GPU, 32,768 tokens context, and local port `8000`. Choose `llama.cpp` as the backend to use the previous setup.
+2. Press Enter at the model, backend, GPU, and port prompts to use Strata, `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build), an L4 GPU, 32,768 tokens context, and local port `8000`. Enter `2` at the model prompt for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or choose `llama.cpp` as the backend to use the previous setup.
 3. Once **API 已就绪** (API Ready) appears, set your OpenAI-compatible client's Base URL to `http://127.0.0.1:8000/v1` and the model to the API model ID shown in the terminal. If your client requires an API key, enter `local`.
 4. Press **Ctrl+C** when finished to release the GPU session.
 
@@ -42,7 +42,7 @@ Once the API is ready, the terminal prints the local Base URL and model ID.
 
 ## Adjusting Context Length
 
-The default `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS` configuration uses 32,768 tokens. You can override it via an environment variable (for example, set it to `262144` to enable the verified 256K Strata configuration). Input and output share this limit.
+The default Qwen4-35B-A3B configurations (`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` or official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`) use 32,768 tokens. You can override it via an environment variable (for example, set it to `262144` to enable the verified 256K Strata configuration). Input and output share this limit.
 
 ```bash
 COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
@@ -52,7 +52,7 @@ In Windows PowerShell, run `$env:COLAB_HF_MAX_MODEL_LEN = '262144'` before start
 
 ## Faster Hugging Face Downloads
 
-The CLI enables `HF_XET_HIGH_PERFORMANCE=1` by default (`llama.cpp` and `vLLM` use `hf_xet` high-performance parallel transfers; Strata uses its built-in 16-connection ranged downloader). If Colab's shared IP hits anonymous rate limits, pass a free read-only Hugging Face token (optional — anonymous downloads continue to work when unset):
+The Qwen4 routes (Strata and `llama.cpp`) pre-download model weights using `aria2c` with 16 parallel connections (~2 minutes for 32.9 GB on Colab), and the vLLM route enables `hf_xet` (`HF_XET_HIGH_PERFORMANCE=1`). If Colab's shared IP hits anonymous rate limits, pass a free read-only Hugging Face token (optional — anonymous downloads continue to work when unset):
 
 ```bash
 HF_TOKEN=hf_xxx colab-hf-chat
@@ -81,7 +81,7 @@ This project is an independent CLI that uses [Google Colab CLI](https://github.c
 
 ## GGUF Models
 
-GGUF model IDs use the `owner/model:quant_type` format. The latest verified default configuration is `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS` (running on Strata or llama.cpp). Other custom GGUF models launch via vLLM's GGUF plugin, where you can provide the original model repo at the tokenizer prompt; startup success depends on plugin support for the architecture/quantization and available GPU VRAM.
+GGUF model IDs use the `owner/model:quant_type` format. The latest verified presets are `1) SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default) and `2) unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS` (official), both running on Strata or llama.cpp. Other custom GGUF models launch via vLLM's GGUF plugin, where you can provide the original model repo at the tokenizer prompt; startup success depends on plugin support for the architecture/quantization and available GPU VRAM.
 
 ## Running Qwen4-35B-A3B on a Single L4
 
@@ -106,12 +106,12 @@ COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
 
 Tested on the same L4 GPU (23,034 MiB visible VRAM), same quantization, and same request set. The 32K benchmarks ran with reasoning disabled and a 256-token output limit for both generation tests. Results are from a single side-by-side run; generated code was used for speed measurement and not executed.
 
-| 32K Metric | Strata | llama.cpp |
-| --- | ---: | ---: |
-| Chinese generation | 61.1 tok/s | 45.7 tok/s |
-| Python code generation | 73.3 tok/s | 57.1 tok/s |
-| Text TTFT | ~1.4 s | ~1.4 s |
-| Red image recognition | Correct, 2.23 s | Correct, 1.50 s |
+| 32K Metric | Strata (SC117 Abliterated) | Strata (Official) | llama.cpp (Official) |
+| --- | ---: | ---: | ---: |
+| Chinese generation | 59.8 tok/s | 61.1 tok/s | 45.7 tok/s |
+| Python code generation | 72.1 tok/s | 73.3 tok/s | 57.1 tok/s |
+| Text TTFT / short prompt | ~1.16 s | ~1.4 s | ~1.4 s |
+| Red image recognition | Correct, 1.87 s | Correct, 2.23 s | Correct, 1.50 s |
 
 The 256K run used Strata, 4-bit KV cache, 32K KV resident in VRAM, CPU vision, and MTP. With **242,052 input tokens**, end-to-end latency was **122.5 s** and the embedded verification code was returned accurately. Full-VRAM 256K int8 KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
 

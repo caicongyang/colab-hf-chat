@@ -28,27 +28,35 @@ for tool in ssh ssh-keygen curl; do
     exit 1
   fi
 done
-printf '\n请输入公开的 Hugging Face 聊天模型 ID，GGUF 用 owner/model:量化类型。\n'
-default_model="unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS"
+sc117_model="SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS"
+official_model="unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS"
+printf '\n请选择模型（也可直接输入其他公开的 Hugging Face 聊天模型 ID，GGUF 用 owner/model:量化类型）：\n'
+printf '  1) %s（默认，无审查）\n' "$sc117_model"
+printf '  2) %s（官方原版）\n' "$official_model"
 while true; do
-  read -r -p "模型 ID [$default_model]: " model
-  model="${model:-$default_model}"
-  if [[ "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ]]; then
-    if [[ "$model" == *-[Gg][Gg][Uu][Ff] ]]; then
-      echo "GGUF 需要指定量化类型，例如在仓库 ID 后添加 :Q4_K。"
-      continue
-    fi
-    break
-  fi
-  echo '请输入 owner/model 格式的模型 ID。'
+  read -r -p "模型 [1，可填 1/2 或自定义 owner/model]: " model
+  case "${model:-1}" in
+    1) model="$sc117_model"; break ;;
+    2) model="$official_model"; break ;;
+    *)
+      if [[ "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ]]; then
+        if [[ "$model" == *-[Gg][Gg][Uu][Ff] ]]; then
+          echo "GGUF 需要指定量化类型，例如在仓库 ID 后添加 :Q4_K。"
+          continue
+        fi
+        break
+      fi
+      echo '请输入 1、2，或 owner/model 格式的模型 ID。'
+      ;;
+  esac
 done
 
 tokenizer=""
-if [[ "$model" == *:* && "$model" != unsloth/Qwen4-35B-A3B-GGUF:* ]]; then
+if [[ "$model" == *:* && "$model" != unsloth/Qwen4-35B-A3B-GGUF:* && "$model" != SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:* ]]; then
   read -r -p 'Tokenizer 仓库 ID（GGUF 建议填写原始模型仓库）: ' tokenizer
 fi
 
-if [[ "$model" == "$default_model" ]]; then
+if [[ "$model" == "$sc117_model" || "$model" == "$official_model" ]]; then
   backend_prompt="${COLAB_HF_BACKEND:-strata}"
   while true; do
     read -r -p "Qwen4 后端 [${backend_prompt}，可填 strata 或 llama.cpp]: " backend

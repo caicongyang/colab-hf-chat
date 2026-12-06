@@ -25,20 +25,37 @@ export HF_XET_HIGH_PERFORMANCE=1
 mkdir -p "$LLAMA_CACHE"
 
 prefetch_gguf() {
-  python3 -m pip install --quiet -U huggingface_hub hf_xet >&2
-  python3 - "$1" "$2" <<'PY'
+  if ! command -v aria2c >/dev/null 2>&1; then
+    apt-get -qq update >/dev/null
+    apt-get -qq install -y aria2 >/dev/null
+  fi
+  local repo="${1%%:*}"
+  local hf_base="${HF_ENDPOINT:-https://huggingface.co}"
+  hf_base="${hf_base%/}"
+  local local_dir="$2/hf/${repo//\//--}"
+  mkdir -p "$local_dir"
+
+  local files_list
+  files_list="$(python3 - "$1" "$hf_base" <<'PY'
+import json
 import os
 import sys
-from huggingface_hub import HfApi, hf_hub_download
+import urllib.request
 
-spec, cache_root = sys.argv[1], sys.argv[2]
+spec, hf_base = sys.argv[1], sys.argv[2]
 if ":" not in spec:
     sys.exit(1)
 repo, quant = spec.split(":", 1)
 q = quant.lower()
-token = os.environ.get("HF_TOKEN") or None
+headers = {}
+token = os.environ.get("HF_TOKEN")
+if token:
+    headers["Authorization"] = f"Bearer {token}"
 
-files = HfApi(token=token).list_repo_files(repo)
+req = urllib.request.Request(f"{hf_base}/api/models/{repo}?blobs=false", headers=headers)
+with urllib.request.urlopen(req, timeout=30) as r:
+    data = json.load(r)
+files = [s["rfilename"] for s in data.get("siblings", [])]
 ggufs = [f for f in files if f.lower().endswith(".gguf") and "mmproj" not in f.lower()]
 matched = sorted(
     f for f in ggufs
@@ -49,21 +66,33 @@ if not matched:
         f for f in ggufs
         if f"-{q}.gguf" in f.lower() or f"-{q}-" in f.lower() or f"_{q}.gguf" in f.lower()
     )
-if not matched:
+if not matched or "mmproj-BF16.gguf" not in files:
     sys.exit(1)
-
-local_dir = os.path.join(cache_root, "hf", repo.replace("/", "--"))
-os.makedirs(local_dir, exist_ok=True)
-paths = [
-    hf_hub_download(repo_id=repo, filename=f, local_dir=local_dir, token=token)
-    for f in matched
-]
-mmproj = hf_hub_download(
-    repo_id=repo, filename="mmproj-BF16.gguf", local_dir=local_dir, token=token
-)
-print(paths[0])
-print(mmproj)
+for f in matched:
+    print(f)
 PY
+)" || return 1
+
+  local aria_args=(-x 16 -s 16 -k 16M -c --summary-interval=20 --console-log-level=notice)
+  if [[ -n "${HF_TOKEN:-}" ]]; then
+    aria_args+=(--header="Authorization: Bearer $HF_TOKEN")
+  fi
+
+  local first_local="" rel out_name
+  while IFS= read -r rel; do
+    [[ -z "$rel" ]] && continue
+    out_name="$(basename "$rel")"
+    aria2c "${aria_args[@]}" -d "$local_dir" -o "$out_name" \
+      "$hf_base/$repo/resolve/main/$rel" >&2
+    if [[ -z "$first_local" ]]; then
+      first_local="$local_dir/$out_name"
+    fi
+  done <<< "$files_list"
+
+  aria2c "${aria_args[@]}" -d "$local_dir" -o "mmproj-BF16.gguf" \
+    "$hf_base/$repo/resolve/main/mmproj-BF16.gguf" >&2
+
+  printf '%s\n%s\n' "$first_local" "$local_dir/mmproj-BF16.gguf"
 }
 
 model_args=()
