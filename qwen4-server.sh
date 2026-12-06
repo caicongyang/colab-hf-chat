@@ -56,7 +56,11 @@ req = urllib.request.Request(f"{hf_base}/api/models/{repo}?blobs=false", headers
 with urllib.request.urlopen(req, timeout=30) as r:
     data = json.load(r)
 files = [s["rfilename"] for s in data.get("siblings", [])]
-ggufs = [f for f in files if f.lower().endswith(".gguf") and "mmproj" not in f.lower()]
+ggufs = [
+    f for f in files
+    if f.lower().endswith(".gguf")
+    and not any(k in f.lower() for k in ("mmproj", "mtp-", "/mtp/", "dflash", "engram/", "lora"))
+]
 matched = sorted(
     f for f in ggufs
     if f.lower().startswith(f"{q}/") or f"/{q}/" in f.lower()
@@ -66,8 +70,25 @@ if not matched:
         f for f in ggufs
         if f"-{q}.gguf" in f.lower() or f"-{q}-" in f.lower() or f"_{q}.gguf" in f.lower()
     )
-if not matched or "mmproj-BF16.gguf" not in files:
+mmproj_candidates = [
+    f for f in files
+    if f.lower().endswith(".gguf") and "mmproj" in f.lower()
+]
+mmproj_file = None
+for cand in mmproj_candidates:
+    if cand == "mmproj-BF16.gguf":
+        mmproj_file = cand
+        break
+if not mmproj_file:
+    for cand in sorted(mmproj_candidates):
+        if "bf16" in cand.lower():
+            mmproj_file = cand
+            break
+if not mmproj_file and mmproj_candidates:
+    mmproj_file = sorted(mmproj_candidates)[0]
+if not matched or not mmproj_file:
     sys.exit(1)
+print(mmproj_file)
 for f in matched:
     print(f)
 PY
@@ -78,7 +99,9 @@ PY
     aria_args+=(--header="Authorization: Bearer $HF_TOKEN")
   fi
 
-  local first_local="" rel out_name
+  local mmproj_rel mmproj_name first_local="" rel out_name
+  mmproj_rel="$(printf '%s\n' "$files_list" | sed -n '1p')"
+  mmproj_name="$(basename "$mmproj_rel")"
   while IFS= read -r rel; do
     [[ -z "$rel" ]] && continue
     out_name="$(basename "$rel")"
@@ -87,12 +110,12 @@ PY
     if [[ -z "$first_local" ]]; then
       first_local="$local_dir/$out_name"
     fi
-  done <<< "$files_list"
+  done < <(printf '%s\n' "$files_list" | tail -n +2)
 
-  aria2c "${aria_args[@]}" -d "$local_dir" -o "mmproj-BF16.gguf" \
-    "$hf_base/$repo/resolve/main/mmproj-BF16.gguf" >&2
+  aria2c "${aria_args[@]}" -d "$local_dir" -o "$mmproj_name" \
+    "$hf_base/$repo/resolve/main/$mmproj_rel" >&2
 
-  printf '%s\n%s\n' "$first_local" "$local_dir/mmproj-BF16.gguf"
+  printf '%s\n%s\n' "$first_local" "$local_dir/$mmproj_name"
 }
 
 model_args=()
@@ -106,11 +129,20 @@ fi
 if (( ${#model_args[@]} == 0 )); then
   hf_base="${HF_ENDPOINT:-https://huggingface.co}"
   hf_base="${hf_base%/}"
-  model_args=(-hf "$model" --mmproj-url "$hf_base/${model%:*}/resolve/main/mmproj-BF16.gguf")
+  fallback_mmproj="mmproj-BF16.gguf"
+  if [[ "$model" == dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:* ]]; then
+    fallback_mmproj="mmproj-Qwen4-35B-A3B-BF16.gguf"
+  fi
+  model_args=(-hf "$model" --mmproj-url "$hf_base/${model%:*}/resolve/main/$fallback_mmproj")
+fi
+
+extra_args=(--spec-type draft-mtp --spec-draft-n-max 2)
+if [[ "$model" == dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:* ]]; then
+  extra_args=(--no-mmproj-offload --cache-type-k q8_0 --cache-type-v q8_0)
 fi
 
 exec "$runtime/llama-server" "${model_args[@]}" --alias "$model" \
   --host 127.0.0.1 --port 8000 --ctx-size "$context" --parallel 1 \
   --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU \
-  --spec-type draft-mtp --spec-draft-n-max 2 \
+  "${extra_args[@]}" \
   --reasoning-effort low --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0

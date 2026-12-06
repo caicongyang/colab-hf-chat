@@ -30,14 +30,17 @@ for tool in ssh ssh-keygen curl; do
 done
 sc117_model="SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS"
 official_model="unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS"
+dealignai_model="dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M"
 printf '\n请选择模型（也可直接输入其他公开的 Hugging Face 聊天模型 ID，GGUF 用 owner/model:量化类型）：\n'
-printf '  1) %s（默认，无审查）\n' "$sc117_model"
-printf '  2) %s（官方原版）\n' "$official_model"
+printf '  1) %s（默认，无审查，Strata / llama.cpp）\n' "$sc117_model"
+printf '  2) %s（官方原版，Strata / llama.cpp）\n' "$official_model"
+printf '  3) %s（无审查，llama.cpp，启动快）\n' "$dealignai_model"
 while true; do
-  read -r -p "模型 [1，可填 1/2 或自定义 owner/model]: " model
+  read -r -p "模型 [1，可填 1/2/3 或自定义 owner/model]: " model
   case "${model:-1}" in
     1) model="$sc117_model"; break ;;
     2) model="$official_model"; break ;;
+    3) model="$dealignai_model"; break ;;
     *)
       if [[ "$model" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+(:[[:alnum:]_-]+)?$ ]]; then
         if [[ "$model" == *-[Gg][Gg][Uu][Ff] ]]; then
@@ -46,13 +49,16 @@ while true; do
         fi
         break
       fi
-      echo '请输入 1、2，或 owner/model 格式的模型 ID。'
+      echo '请输入 1、2、3，或 owner/model 格式的模型 ID。'
       ;;
   esac
 done
 
 tokenizer=""
-if [[ "$model" == *:* && "$model" != unsloth/Qwen4-35B-A3B-GGUF:* && "$model" != SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:* ]]; then
+if [[ "$model" == *:* &&
+      "$model" != unsloth/Qwen4-35B-A3B-GGUF:* &&
+      "$model" != SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:* &&
+      "$model" != dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:* ]]; then
   read -r -p 'Tokenizer 仓库 ID（GGUF 建议填写原始模型仓库）: ' tokenizer
 fi
 

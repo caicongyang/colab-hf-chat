@@ -7,7 +7,9 @@ port="${3:-8000}"
 tokenizer="${4:-}"
 engine=vLLM
 default_context=4096
-if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:* || "$model" == SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:* ]]; then
+if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:* ||
+      "$model" == SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:* ||
+      "$model" == dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:* ]]; then
   engine=llama.cpp
   default_context=32768
   if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS || "$model" == SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS ]]; then

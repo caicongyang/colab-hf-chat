@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. 首次使用时，按提示用自己的 Google 账号授权 Colab CLI。
-2. 在模型、后端、GPU 和端口提示处直接回车，默认使用 Strata、`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（无审查版）、L4、32,768 tokens 和本地端口 `8000`；模型提示处输入 `2` 可选官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，后端选 `llama.cpp` 可用原方案。
+2. 在模型、后端、GPU 和端口提示处直接回车，默认使用 Strata、`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（无审查版）、L4、32,768 tokens 和本地端口 `8000`；模型提示处输入 `2` 可选官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，输入 `3` 可选 `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M`（无审查、`llama.cpp`，冷启动更快）。
 3. 看到 **API 已就绪** 后，将 OpenAI 兼容客户端的 Base URL 设为 `http://127.0.0.1:8000/v1`，模型填终端显示的 API 模型 ID。若客户端要求 API Key，可填 `local`。
 4. 使用结束后按 **Ctrl+C** 释放 GPU 会话。
 
@@ -81,7 +81,12 @@ colab-hf-chat usage
 
 ## GGUF 模型
 
-GGUF 模型 ID 使用 `owner/model:quant_type` 格式，最新实测通过的预设为 `1) SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（默认）和 `2) unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`（官方原版），均支持 Strata 或 llama.cpp 后端。如需运行其他自定义 GGUF 模型，将通过 vLLM 的 GGUF 插件启动，Tokenizer 提示处可填写对应的原始模型仓库；启动是否成功取决于插件对模型架构和量化类型的支持，以及 GPU 显存。
+GGUF 模型 ID 使用 `owner/model:quant_type` 格式，最新实测通过的 3 个预设为：
+- `1) SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（默认，无审查，支持 Strata / llama.cpp）
+- `2) unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`（官方原版，支持 Strata / llama.cpp）
+- `3) dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M`（无审查，使用 llama.cpp + CPU 视觉 + q8_0 KV，L4 冷启动约 4.6 分钟）
+
+如需运行其他自定义 GGUF 模型，将通过 vLLM 的 GGUF 插件启动，Tokenizer 提示处可填写对应的原始模型仓库；启动是否成功取决于插件对模型架构和量化类型的支持，以及 GPU 显存。
 
 ## 单张 L4 运行 Qwen4-35B-A3B
 
@@ -106,12 +111,12 @@ COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
 
 同一张 L4（23,034 MiB 可见显存）、同一量化和同一组请求。32K 测试关闭思考，两项生成测试均设 256 个输出 token 上限。结果来自单轮对照，代码用于测速，未执行生成的测试代码。
 
-| 32K 指标 | Strata（SC117 无审查） | Strata（官方原版） | llama.cpp（官方原版） |
-| --- | ---: | ---: | ---: |
-| 中文生成 | 59.8 tok/s | 61.1 tok/s | 45.7 tok/s |
-| Python 代码生成 | 72.1 tok/s | 73.3 tok/s | 57.1 tok/s |
-| 文本首 token / 短请求 | 约 1.16 秒 | 约 1.4 秒 | 约 1.4 秒 |
-| 红色图片识别 | 正确，1.87 秒 | 正确，2.23 秒 | 正确，1.50 秒 |
+| 32K 指标 | Strata（SC117 无审查） | Strata（官方原版） | llama.cpp（dealignai Q4_K_M） | llama.cpp（官方原版） |
+| --- | ---: | ---: | ---: | ---: |
+| 中文生成 | 59.8 tok/s | 61.1 tok/s | 49.3 tok/s | 45.7 tok/s |
+| Python 代码生成 | 72.1 tok/s | 73.3 tok/s | 50.1 tok/s | 57.1 tok/s |
+| 文本首 token / 短请求 | 约 1.16 秒 | 约 1.4 秒 | 约 1.31 秒 | 约 1.4 秒 |
+| 红色图片识别 | 正确，1.87 秒 | 正确，2.23 秒 | 正确，1.44 秒 | 正确，1.50 秒 |
 
 256K 使用 Strata、4-bit KV、32K KV 驻留显存、CPU 视觉和 MTP。实际输入 **242,052 tokens**，端到端 **122.5 秒**，准确返回埋入的验证码。256K 全显存 int8 KV 和原帖的 RTX 3090 峰值速度未在 Colab L4 上验证。
 
