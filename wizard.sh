@@ -12,8 +12,8 @@ if ! command -v colab >/dev/null; then
       *) exit 0 ;;
     esac
   fi
-  echo '正在安装 Google Colab CLI…'
-  uv tool install google-colab-cli
+  echo '正在安装最新 Google Colab CLI…'
+  uv tool install -U google-colab-cli
   export PATH="$(uv tool dir --bin):$PATH"
 fi
 

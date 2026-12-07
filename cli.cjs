@@ -2,9 +2,36 @@
 'use strict';
 
 const { spawn, spawnSync } = require('node:child_process');
+const { existsSync } = require('node:fs');
+const { homedir } = require('node:os');
 const { join } = require('node:path');
 
 const args = process.argv.slice(2);
+if (args.includes('--postinstall')) {
+  if (['linux', 'darwin'].includes(process.platform)) {
+    const extraPath = [
+      join(homedir(), '.local', 'bin'),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+    ].join(':');
+    const env = { ...process.env, PATH: `${process.env.PATH || ''}:${extraPath}` };
+    const uvBin = [
+      join(homedir(), '.local', 'bin', 'uv'),
+      '/opt/homebrew/bin/uv',
+      '/usr/local/bin/uv',
+      'uv',
+    ].find((p) => p === 'uv' || existsSync(p));
+    const check = spawnSync(uvBin, ['--version'], { env, stdio: 'ignore', timeout: 5000 });
+    if (check.status === 0) {
+      spawnSync(uvBin, ['tool', 'install', '-U', 'google-colab-cli'], {
+        env,
+        stdio: 'inherit',
+        timeout: 90000,
+      });
+    }
+  }
+  process.exit(0);
+}
 if (args.includes('--help') || args.includes('-h')) {
   console.log('colab-hf-chat [usage]\n\n默认在 Colab L4 上通过 Strata 启动 SC117 Qwen4-35B-A3B（UD-IQ4_XS，可选官方原版）。\n使用 usage 查询剩余 CU。');
   process.exit(0);
