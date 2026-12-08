@@ -111,12 +111,12 @@ COLAB_HF_MAX_MODEL_LEN=32768 colab-hf-chat
 
 Tested on the same L4 GPU (23,034 MiB visible VRAM), same quantization, and same request set. The 32K benchmarks ran with reasoning disabled and a 256-token output limit for both generation tests. Results are from a single side-by-side run; generated code was used for speed measurement and not executed.
 
-| 32K Metric | Strata (SC117 Abliterated) | Strata (Official) | llama.cpp (dealignai Q4_K_M) | llama.cpp (Official) |
-| --- | ---: | ---: | ---: | ---: |
-| Chinese generation | 59.8 tok/s | 61.1 tok/s | 49.3 tok/s | 45.7 tok/s |
-| Python code generation | 72.1 tok/s | 73.3 tok/s | 50.1 tok/s | 57.1 tok/s |
-| Text TTFT / short prompt | ~1.16 s | ~1.4 s | ~1.31 s | ~1.4 s |
-| Red image recognition | Correct, 1.87 s | Correct, 2.23 s | Correct, 1.44 s | Correct, 1.50 s |
+| 32K Metric | llama.cpp (SC117 New MTP) | Strata (SC117 Abliterated) | Strata (Official) | llama.cpp (dealignai Q4_K_M) | llama.cpp (Official Old MTP) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chinese generation | **66.8 tok/s** | 59.8 tok/s | 61.1 tok/s | 49.3 tok/s | 45.7 tok/s |
+| Python code generation | **76.4 tok/s** | 72.1 tok/s | 73.3 tok/s | 50.1 tok/s | 57.1 tok/s |
+| Text TTFT / short prompt | ~1.33 s | ~1.16 s | ~1.4 s | ~1.31 s | ~1.4 s |
+| Red image recognition | Correct, 1.41 s | Correct, 1.87 s | Correct, 2.23 s | Correct, 1.44 s | Correct, 1.50 s |
 
 - **Strata v0.2.28 256K (SC117 Abliterated, `q4_0` KV)**: `21,560 / 23,034 MiB` VRAM after launch; Chinese generation **63.2 tok/s**, Python code **72.9 tok/s**, red image recognition `1.90 s`; with **228,875 input tokens** (`2,311.3 tok/s` prefill), end-to-end latency was **101.94 s** and the hidden verification code was retrieved accurately.
 - **Strata v0.2.27 256K (Official, `q4_0` KV)**: with **242,052 input tokens**, end-to-end latency was **122.5 s** and the embedded verification code was returned accurately. Full-VRAM 256K int8 KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
