@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. 首次使用时，按提示用自己的 Google 账号授权 Colab CLI。
-2. 在模型、后端、GPU 和端口提示处直接回车，默认使用 Strata、`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（无审查版）、L4、32,768 tokens 和本地端口 `8000`；模型提示处输入 `2` 可选官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，输入 `3` 可选 `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M`（无审查、`llama.cpp`，冷启动更快）。
+2. 在模型、后端、上下文长度、GPU 和端口提示处直接回车，默认使用 Strata v0.2.28、`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（无审查版）、256K（262,144 tokens，q4_0 KV，输入 `1` 可选 32K）、L4 和本地端口 `8000`；模型提示处输入 `2` 可选官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，输入 `3` 可选 `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M`（无审查、`llama.cpp`，冷启动更快）。
 3. 看到 **API 已就绪** 后，将 OpenAI 兼容客户端的 Base URL 设为 `http://127.0.0.1:8000/v1`，模型填终端显示的 API 模型 ID。若客户端要求 API Key，可填 `local`。
 4. 使用结束后按 **Ctrl+C** 释放 GPU 会话。
 
@@ -42,7 +42,7 @@ API 就绪后，终端会显示本机 Base URL 和模型 ID。
 
 ## 调整上下文长度
 
-默认 Qwen4-35B-A3B（`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` 或官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`）配置使用 32,768 tokens，可通过环境变量覆盖（例如设为 `262144` 启用已验证的 256K Strata 配置）。输入与输出共享这个上限。
+默认 Qwen4-35B-A3B Strata 配置在交互向导中默认使用 **256K（262,144 tokens，`q4_0` KV）**，也可输入 `1` 切回 **32K（32,768 tokens，`int8` KV）**，或通过 `COLAB_HF_MAX_MODEL_LEN` 环境变量覆盖。输入与输出共享这个上限。
 
 ```bash
 COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
@@ -90,7 +90,7 @@ GGUF 模型 ID 使用 `owner/model:quant_type` 格式，最新实测通过的 3 
 
 ## 单张 L4 运行 Qwen4-35B-A3B
 
-默认 Strata v0.2.27 使用 32,768 tokens、单路并发、int8 KV、CPU 视觉、MTP 和关闭思考。模型和推理引擎安装在 Colab 实例上。Strata 的 API 模型 ID 是 `qwen4-35b-a3b-ud-iq4_xs`。
+默认 Strata v0.2.28 使用 262,144 tokens（256K）、单路并发、4-bit（`q4_0`）KV、CPU 视觉、MTP 和关闭思考（交互选 `1` 或设 `COLAB_HF_MAX_MODEL_LEN=32768` 可用 32K + `int8` KV）。模型和推理引擎安装在 Colab 实例上。Strata 的 API 模型 ID 是 `qwen4-35b-a3b-ud-iq4_xs`。
 
 从源码目录可以直接启动，或通过环境变量预选 llama.cpp。
 
@@ -101,10 +101,10 @@ COLAB_HF_BACKEND=llama.cpp ./gpu-chat.sh
 
 交互 CLI 也可在后端提示中输入 `llama.cpp`。该后端使用 CUDA 版 llama.cpp b12973、BF16 视觉模块、MTP 深度 2 和低档思考。其 API 模型 ID 是 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，单次请求可用顶层字段 `"reasoning_effort": "none"` 关闭思考。
 
-如需试用已验证的 256K Strata 配置，启动时将 `COLAB_HF_MAX_MODEL_LEN` 设为 `262144`。该配置使用 4-bit KV。32K 仍是默认窗口。
+如需切回 32K + `int8` KV，可在交互提示中输入 `1`，或在启动时设置 `COLAB_HF_MAX_MODEL_LEN=32768`：
 
 ```bash
-COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
+COLAB_HF_MAX_MODEL_LEN=32768 colab-hf-chat
 ```
 
 ## Colab L4 实测
@@ -118,7 +118,8 @@ COLAB_HF_MAX_MODEL_LEN=262144 colab-hf-chat
 | 文本首 token / 短请求 | 约 1.16 秒 | 约 1.4 秒 | 约 1.31 秒 | 约 1.4 秒 |
 | 红色图片识别 | 正确，1.87 秒 | 正确，2.23 秒 | 正确，1.44 秒 | 正确，1.50 秒 |
 
-256K 使用 Strata、4-bit KV、32K KV 驻留显存、CPU 视觉和 MTP。实际输入 **242,052 tokens**，端到端 **122.5 秒**，准确返回埋入的验证码。256K 全显存 int8 KV 和原帖的 RTX 3090 峰值速度未在 Colab L4 上验证。
+- **Strata v0.2.28 256K（SC117 无审查版，`q4_0` KV）**：启动显存 `21,560 / 23,034 MiB`，中文生成 **63.2 tok/s**、Python 代码生成 **72.9 tok/s**、红图识别 `1.90 s`；实际输入 **228,875 tokens**（预填充 `2,311.3 tok/s`），端到端 **101.94 秒**准确返回埋入验证码。
+- **Strata v0.2.27 256K（官方原版，`q4_0` KV）**：实际输入 **242,052 tokens**，端到端 **122.5 秒**，准确返回埋入的验证码。256K 全显存 int8 KV 和原帖的 RTX 3090 峰值速度未在 Colab L4 上验证。
 
 ### Colab 连接问题
 

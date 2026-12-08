@@ -72,6 +72,19 @@ if [[ "$model" == "$sc117_model" || "$model" == "$official_model" ]]; then
     esac
     echo "请输入 strata 或 llama.cpp。"
   done
+  if [[ "$backend" == strata && -z "${COLAB_HF_MAX_MODEL_LEN:-}" ]]; then
+    printf '\n请选择上下文长度：\n'
+    printf '  1) 32K（32,768 tokens，int8 KV）\n'
+    printf '  2) 256K（262,144 tokens，q4_0 KV，默认）\n'
+    while true; do
+      read -r -p "上下文长度 [2，可填 1/2]: " ctx_choice
+      case "${ctx_choice:-2}" in
+        1) export COLAB_HF_MAX_MODEL_LEN=32768; break ;;
+        2) export COLAB_HF_MAX_MODEL_LEN=262144; break ;;
+      esac
+      echo "请输入 1 或 2。"
+    done
+  fi
 fi
 
 read -r -p 'GPU [L4，可填 T4/G4/A100/H100]: ' gpu
