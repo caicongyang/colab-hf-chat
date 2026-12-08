@@ -41,7 +41,7 @@ aria2_fetch() {
 
 prefetch_strata_aria2() {
   ensure_aria2
-  local rev="85a51187d937d87d799be9a10fa30732ee31432c"
+  local rev="400b9113d44de8dfb8541a690aebbeaf8f597d3b"
   local url_base="$hf_base/unsloth/Qwen4-35B-A3B-GGUF/resolve/$rev"
   aria2_fetch "$model_dir" "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" \
     "$url_base/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
@@ -57,7 +57,7 @@ prefetch_strata_aria2() {
 echo "正在通过 aria2c（16 并发）预下载 Qwen4-35B-A3B 模型文件…"
 prefetch_strata_aria2 || echo "aria2c 预下载未完成，将由 Strata 内置下载器继续。" >&2
 
-export STRATA_FEED=https://github.com/Niko1221/Strata/releases/download/v0.2.28
+export STRATA_FEED=https://github.com/Niko1221/Strata/releases/download/v0.2.29
 curl -fLsS --retry 2 "$STRATA_FEED/install.sh" -o strata-installer.sh
 sh strata-installer.sh
 

@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. On first run, follow the prompt to authorize Colab CLI with your Google account.
-2. Press Enter at the model, backend, context length, GPU, and port prompts to use Strata v0.2.28, `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build), 256K context (262,144 tokens, `q4_0` KV; enter `1` for 32K), an L4 GPU, and local port `8000`. Enter `2` for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or `3` for `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M` (uncensored `llama.cpp`, faster cold start).
+2. Press Enter at the model, backend, context length, GPU, and port prompts to use Strata v0.2.29, `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build with the 2026-12-07 MTP weights), 256K context (262,144 tokens, `q4_0` KV; enter `1` for 32K), an L4 GPU, and local port `8000`. Enter `2` for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or `3` for `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M` (uncensored `llama.cpp`, faster cold start).
 3. Once **API 已就绪** (API Ready) appears, set your OpenAI-compatible client's Base URL to `http://127.0.0.1:8000/v1` and the model to the API model ID shown in the terminal. If your client requires an API key, enter `local`.
 4. Press **Ctrl+C** when finished to release the GPU session.
 
@@ -90,7 +90,7 @@ Other custom GGUF models launch via vLLM's GGUF plugin, where you can provide th
 
 ## Running Qwen4-35B-A3B on a Single L4
 
-The default Strata v0.2.28 setup uses a 262,144-token (256K) context, concurrency 1, 4-bit (`q4_0`) KV cache, CPU vision, MTP, and reasoning disabled (choose `1` in the wizard or set `COLAB_HF_MAX_MODEL_LEN=32768` for 32K + `int8` KV). Both the model and inference engine are installed on the Colab instance. Strata's API model ID is `qwen4-35b-a3b-ud-iq4_xs`.
+The default Strata v0.2.29 setup uses a 262,144-token (256K) context, concurrency 1, 4-bit (`q4_0`) KV cache, CPU vision, updated MTP (2026-12-07), and reasoning disabled (choose `1` in the wizard or set `COLAB_HF_MAX_MODEL_LEN=32768` for 32K + `int8` KV). Both the model and inference engine are installed on the Colab instance. Strata's API model ID is `qwen4-35b-a3b-ud-iq4_xs`.
 
 You can launch directly from the source directory or preselect `llama.cpp` via an environment variable:
 
