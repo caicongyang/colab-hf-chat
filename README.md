@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. 首次使用时，按提示用自己的 Google 账号授权 Colab CLI。
-2. 在模型、后端、上下文长度、GPU 和端口提示处直接回车，默认使用 Strata v0.2.29、`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（无审查版，含 2026-12-07 新版 MTP 权重）、256K（262,144 tokens，q4_0 KV，输入 `1` 可选 32K）、L4 和本地端口 `8000`；模型提示处输入 `2` 可选官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，输入 `3` 可选 `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M`（无审查、`llama.cpp`，冷启动更快）。
+2. 在模型、后端、上下文长度、GPU 和端口提示处直接回车，默认使用 Strata v0.2.28、`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS`（无审查版，含 2026-12-07 新版 MTP 权重）、256K（262,144 tokens，q4_0 KV，输入 `1` 可选 32K）、L4 和本地端口 `8000`；模型提示处输入 `2` 可选官方原版 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，输入 `3` 可选 `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M`（无审查、`llama.cpp`，冷启动更快）。
 3. 看到 **API 已就绪** 后，将 OpenAI 兼容客户端的 Base URL 设为 `http://127.0.0.1:8000/v1`，模型填终端显示的 API 模型 ID。若客户端要求 API Key，可填 `local`。
 4. 使用结束后按 **Ctrl+C** 释放 GPU 会话。
 
@@ -90,7 +90,7 @@ GGUF 模型 ID 使用 `owner/model:quant_type` 格式，最新实测通过的 3 
 
 ## 单张 L4 运行 Qwen4-35B-A3B
 
-默认 Strata v0.2.29 使用 262,144 tokens（256K）、单路并发、4-bit（`q4_0`）KV、CPU 视觉、新版 MTP（2026-12-07）和关闭思考（交互选 `1` 或设 `COLAB_HF_MAX_MODEL_LEN=32768` 可用 32K + `int8` KV）。模型和推理引擎安装在 Colab 实例上。Strata 的 API 模型 ID 是 `qwen4-35b-a3b-ud-iq4_xs`。
+默认 Strata v0.2.28 使用 262,144 tokens（256K）、单路并发、4-bit（`q4_0`）KV、CPU 视觉、新版 MTP（SC117 `resolve/main` 已含 2026-12-07 更新）和关闭思考（交互选 `1` 或设 `COLAB_HF_MAX_MODEL_LEN=32768` 可用 32K + `int8` KV）。模型和推理引擎安装在 Colab 实例上。Strata 的 API 模型 ID 是 `qwen4-35b-a3b-ud-iq4_xs`。
 
 从源码目录可以直接启动，或通过环境变量预选 llama.cpp。
 
