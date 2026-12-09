@@ -139,6 +139,8 @@ fi
 extra_args=(--spec-type draft-mtp --spec-draft-n-max 2)
 if [[ "$model" == dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:* ]]; then
   extra_args=(--no-mmproj-offload --cache-type-k q8_0 --cache-type-v q8_0)
+elif (( context >= 65536 )); then
+  extra_args+=(--no-mmproj-offload --cache-type-k q4_0 --cache-type-v q4_0 -fa on)
 fi
 
 exec "$runtime/llama-server" "${model_args[@]}" --alias "$model" \

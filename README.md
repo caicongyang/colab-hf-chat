@@ -99,7 +99,7 @@ GGUF 模型 ID 使用 `owner/model:quant_type` 格式，最新实测通过的 3 
 COLAB_HF_BACKEND=llama.cpp ./gpu-chat.sh
 ```
 
-交互 CLI 也可在后端提示中输入 `llama.cpp`。该后端使用 CUDA 版 llama.cpp b12973、BF16 视觉模块、MTP 深度 2（`SC117` 与官方 `unsloth` 均从 `main` 拉取，自动包含 2026-12-07 新版 MTP 权重）和低档思考。其 API 模型 ID 是 `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`，单次请求可用顶层字段 `"reasoning_effort": "none"` 关闭思考。
+交互 CLI 也可在后端提示中输入 `llama.cpp`。该后端使用 CUDA 版 llama.cpp b12973、BF16 视觉模块、MTP 深度 2（`SC117` 与官方 `unsloth` 均从 `main` 拉取，自动包含 2026-12-07 新版 MTP 权重）和低档思考，默认上下文为 **128K（131,072 tokens，自动启用 `q4_0` KV + CPU 视觉 + Flash Attention，交互选 `1` 可切回 32K）**。其 API 模型 ID 为所选仓库 ID，单次请求可用顶层字段 `"reasoning_effort": "none"` 关闭思考。
 
 如需切回 32K + `int8` KV，可在交互提示中输入 `1`，或在启动时设置 `COLAB_HF_MAX_MODEL_LEN=32768`：
 
@@ -118,6 +118,7 @@ COLAB_HF_MAX_MODEL_LEN=32768 colab-hf-chat
 | 文本首 token / 短请求 | 约 1.33 秒 | 约 1.16 秒 | 约 1.4 秒 | 约 1.31 秒 | 约 1.4 秒 |
 | 红色图片识别 | 正确，1.41 秒 | 正确，1.87 秒 | 正确，2.23 秒 | 正确，1.44 秒 | 正确，1.50 秒 |
 
+- **llama.cpp b12973 128K（SC117 新版 MTP，`q4_0` KV + CPU 视觉）**：两轮复测均通过，冷启动约 3 分钟，中文生成 **66.9 tok/s**、Python 代码生成 **73.6 tok/s**、红图识别 `1.43 s`；实际输入 **114,475 tokens**（预填充 `1,996.5 tok/s`），端到端 **59.93 秒**准确返回埋入验证码。
 - **Strata v0.2.28 256K（SC117 无审查版，`q4_0` KV）**：启动显存 `21,560 / 23,034 MiB`，中文生成 **63.2 tok/s**、Python 代码生成 **72.9 tok/s**、红图识别 `1.90 s`；实际输入 **228,875 tokens**（预填充 `2,311.3 tok/s`），端到端 **101.94 秒**准确返回埋入验证码。
 - **Strata v0.2.27 256K（官方原版，`q4_0` KV）**：实际输入 **242,052 tokens**，端到端 **122.5 秒**，准确返回埋入的验证码。256K 全显存 int8 KV 和原帖的 RTX 3090 峰值速度未在 Colab L4 上验证。
 

@@ -15,7 +15,7 @@ if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:* ||
   if [[ "$model" == unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS || "$model" == SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS ]]; then
     case "${COLAB_HF_BACKEND:-strata}" in
       strata) engine=Strata; default_context=262144 ;;
-      llama.cpp) ;;
+      llama.cpp) default_context=131072 ;;
       *) echo "COLAB_HF_BACKEND 必须是 strata 或 llama.cpp。" >&2; exit 2 ;;
     esac
   fi

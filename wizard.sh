@@ -84,6 +84,18 @@ if [[ "$model" == "$sc117_model" || "$model" == "$official_model" ]]; then
       esac
       echo "请输入 1 或 2。"
     done
+  elif [[ "$backend" == llama.cpp && -z "${COLAB_HF_MAX_MODEL_LEN:-}" ]]; then
+    printf '\n请选择上下文长度：\n'
+    printf '  1) 32K（32,768 tokens）\n'
+    printf '  2) 128K（131,072 tokens，q4_0 KV + CPU 视觉，默认）\n'
+    while true; do
+      read -r -p "上下文长度 [2，可填 1/2]: " ctx_choice
+      case "${ctx_choice:-2}" in
+        1) export COLAB_HF_MAX_MODEL_LEN=32768; break ;;
+        2) export COLAB_HF_MAX_MODEL_LEN=131072; break ;;
+      esac
+      echo "请输入 1 或 2。"
+    done
   fi
 fi
 

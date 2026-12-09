@@ -99,7 +99,7 @@ You can launch directly from the source directory or preselect `llama.cpp` via a
 COLAB_HF_BACKEND=llama.cpp ./gpu-chat.sh
 ```
 
-You can also enter `llama.cpp` at the interactive CLI backend prompt. That backend uses CUDA llama.cpp b12973, BF16 vision module, MTP depth 2 (both `SC117` and official `unsloth` pull from `main` and automatically include the 2026-12-07 MTP weights), and low reasoning effort. Its API model ID is `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, and individual requests can disable reasoning with the top-level field `"reasoning_effort": "none"`.
+You can also enter `llama.cpp` at the interactive CLI backend prompt. That backend uses CUDA llama.cpp b12973, BF16 vision module, MTP depth 2 (both `SC117` and official `unsloth` pull from `main` and automatically include the 2026-12-07 MTP weights), and low reasoning effort, defaulting to **128K context (131,072 tokens, with `q4_0` KV + CPU vision + Flash Attention enabled automatically; enter `1` in the wizard for 32K)**. Its API model ID matches the selected repo ID, and individual requests can disable reasoning with the top-level field `"reasoning_effort": "none"`.
 
 To switch back to 32K with `int8` KV, enter `1` at the context prompt or set `COLAB_HF_MAX_MODEL_LEN=32768`:
 
@@ -118,6 +118,7 @@ Tested on the same L4 GPU (23,034 MiB visible VRAM), same quantization, and same
 | Text TTFT / short prompt | ~1.33 s | ~1.16 s | ~1.4 s | ~1.31 s | ~1.4 s |
 | Red image recognition | Correct, 1.41 s | Correct, 1.87 s | Correct, 2.23 s | Correct, 1.44 s | Correct, 1.50 s |
 
+- **llama.cpp b12973 128K (SC117 New MTP, `q4_0` KV + CPU vision)**: verified across two runs with ~3 min cold start; Chinese generation **66.9 tok/s**, Python code **73.6 tok/s**, red image recognition `1.43 s`; with **114,475 input tokens** (`1,996.5 tok/s` prefill), end-to-end latency was **59.93 s** and the hidden verification code was retrieved accurately.
 - **Strata v0.2.28 256K (SC117 Abliterated, `q4_0` KV)**: `21,560 / 23,034 MiB` VRAM after launch; Chinese generation **63.2 tok/s**, Python code **72.9 tok/s**, red image recognition `1.90 s`; with **228,875 input tokens** (`2,311.3 tok/s` prefill), end-to-end latency was **101.94 s** and the hidden verification code was retrieved accurately.
 - **Strata v0.2.27 256K (Official, `q4_0` KV)**: with **242,052 input tokens**, end-to-end latency was **122.5 s** and the embedded verification code was returned accurately. Full-VRAM 256K int8 KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
 
