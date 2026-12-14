@@ -107,21 +107,22 @@ To switch back to 32K with `int8` KV, enter `1` at the context prompt or set `CO
 COLAB_HF_MAX_MODEL_LEN=32768 colab-hf-chat
 ```
 
-## Colab L4 Benchmarks
+## Colab L4 Benchmarks (Max Context)
 
-Tested on the same L4 GPU (23,034 MiB visible VRAM), same quantization, and same request set. The 32K benchmarks ran with reasoning disabled and a 256-token output limit for both generation tests. Results are from a single side-by-side run; generated code was used for speed measurement and not executed.
+Tested on the same L4 GPU (23,034 MiB visible VRAM) and request set, comparing each route at its verified **maximum context length**. All benchmarks ran with reasoning disabled and a 256-token output limit for both generation tests; generated code was used for speed measurement and not executed.
 
-| 32K Metric | llama.cpp (SC117 New MTP) | Strata (SC117 Abliterated) | Strata (Official) | llama.cpp (dealignai Q4_K_M) | llama.cpp (Official Old MTP) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Chinese generation | **66.8 tok/s** | 59.8 tok/s | 61.1 tok/s | 49.3 tok/s | 45.7 tok/s |
-| Python code generation | **76.4 tok/s** | 72.1 tok/s | 73.3 tok/s | 50.1 tok/s | 57.1 tok/s |
-| Text TTFT / short prompt | ~1.33 s | ~1.16 s | ~1.4 s | ~1.31 s | ~1.4 s |
-| Red image recognition | Correct, 1.41 s | Correct, 1.87 s | Correct, 2.23 s | Correct, 1.44 s | Correct, 1.50 s |
+| Metric | Strata v0.2.30 (SC117 New MTP, **256K**) | llama.cpp b12973 (SC117 New MTP, **128K**) | Strata v0.2.28 (SC117 Old MTP, **256K**) | llama.cpp (dealignai Q4_K_M, **32K**) |
+| --- | ---: | ---: | ---: | ---: |
+| Context / KV cache | **256K** (`q4_0` KV) | 128K (`q4_0` KV) | 256K (`q4_0` KV) | 32K (`q8_0` KV) |
+| Chinese generation (256 tok) | **106.6 tok/s** | 66.9 tok/s | 63.2 tok/s | 49.3 tok/s |
+| Python code generation (256 tok) | **109.2 tok/s** | 73.6 tok/s | 72.9 tok/s | 50.1 tok/s |
+| Short prompt latency | **0.33 s** | ~1.33 s | ~1.24 s | ~1.31 s |
+| Red image recognition (CPU vision) | Correct, **0.40 s** | Correct, 1.43 s | Correct, 1.90 s | Correct, 1.44 s |
+| Long-context needle test | **216,272 tok** / 94.35 s (2,303.4 tok/s, hit) | 114,475 tok / 59.93 s (1,996.5 tok/s, hit) | 228,875 tok / 101.94 s (2,311.3 tok/s, hit) | — |
 
-- **Strata v0.2.30 256K (SC117 New MTP + `STRATA_SM89_PERF=0`, `q4_0` KV)**: `21,548 / 23,034 MiB` VRAM after launch; short prompt `0.33 s`; Chinese generation **106.6 tok/s** (`97.2 tok/s` end-to-end, `78.2%` MTP accept), Python code **109.2 tok/s** (`96.7 tok/s` end-to-end, `82.7%` MTP accept), red image recognition `0.40 s`; with **216,272 input tokens** (`2,303.4 tok/s` prefill), end-to-end latency was **94.35 s** and the hidden verification code was retrieved accurately.
-- **llama.cpp b12973 128K (SC117 New MTP, `q4_0` KV + CPU vision)**: verified across two runs with ~3 min cold start; Chinese generation **66.9 tok/s**, Python code **73.6 tok/s**, red image recognition `1.43 s`; with **114,475 input tokens** (`1,996.5 tok/s` prefill), end-to-end latency was **59.93 s** and the hidden verification code was retrieved accurately.
-- **Strata v0.2.28 256K (SC117 Old MTP, `q4_0` KV)**: `21,560 / 23,034 MiB` VRAM after launch; Chinese generation **63.2 tok/s**, Python code **72.9 tok/s**, red image recognition `1.90 s`; with **228,875 input tokens** (`2,311.3 tok/s` prefill), end-to-end latency was **101.94 s** and the hidden verification code was retrieved accurately.
-- **Strata v0.2.27 256K (Official, `q4_0` KV)**: with **242,052 input tokens**, end-to-end latency was **122.5 s** and the embedded verification code was returned accurately. Full-VRAM 256K int8 KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
+- **Strata v0.2.30 256K**: `21,548 / 23,034 MiB` VRAM after launch, using the 2026-12-07 MTP weights (`78.2%` Chinese / `82.7%` Python MTP acceptance) with `STRATA_SM89_PERF=0` enabled by default to avoid the RTX 4090 `sm_89` decode regression on L4.
+- **llama.cpp b12973 128K**: verified across two runs with ~3 min cold start (`q4_0` KV + CPU vision + Flash Attention enabled automatically).
+- **Official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`**: also verified on Strata 256K (`q4_0` KV) with **242,052 input tokens** (`122.5 s` end-to-end, exact needle hit). Full-VRAM 256K `int8` KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
 
 ### Colab Connection Issues
 
