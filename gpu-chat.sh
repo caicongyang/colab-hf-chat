@@ -180,22 +180,37 @@ if [[ "${COLAB_HF_TRANSPORT:-auto}" == "jupyter" ]]; then
   exit 1
 fi
 
-ssh -F /dev/null -T -i "$scratch/key" \
-  -o IdentitiesOnly=yes \
-  -o "ProxyCommand=$proxy" \
-  -o "UserKnownHostsFile=$scratch/known_hosts" \
-  -o StrictHostKeyChecking=accept-new \
-  -o ExitOnForwardFailure=yes \
-  -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-  -L "127.0.0.1:$port:127.0.0.1:8000" \
-  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" \
-  < "$scratch/remote.sh" 2> >(tee "$scratch/ssh.err" >&2) &
+run_ssh_attempt() {
+  : > "$scratch/ssh.err"
+  ssh -F /dev/null -T -i "$scratch/key" \
+    -o IdentitiesOnly=yes \
+    -o "ProxyCommand=$proxy" \
+    -o "UserKnownHostsFile=$scratch/known_hosts" \
+    -o StrictHostKeyChecking=accept-new \
+    -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+    -L "127.0.0.1:$port:127.0.0.1:8000" \
+    root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" \
+    < "$scratch/remote.sh" 2> >(tee "$scratch/ssh.err" >&2) &
+  ssh_pid=$!
+  if wait_for_api "$ssh_pid"; then
+    return 0
+  fi
+  wait "$ssh_pid" 2>/dev/null || true
+  return 1
+}
 
-ssh_pid=$!
-if wait_for_api "$ssh_pid"; then
+if run_ssh_attempt; then
   exit 0
 fi
-wait "$ssh_pid" 2>/dev/null || true
+
+if grep -Eiq 'Endpoint not found \(HTTP 404\)|/colab/ssh' "$scratch/ssh.err" 2>/dev/null; then
+  printf '\nColab 运行时网关可能仍在预热，等待 8 秒后重试一次 SSH…\n' >&2
+  sleep 8
+  if run_ssh_attempt; then
+    exit 0
+  fi
+fi
 
 if grep -Eiq 'Endpoint not found \(HTTP 404\)|/colab/ssh' "$scratch/ssh.err" 2>/dev/null; then
   printf '\n检测到 Colab 运行时未开放 /colab/ssh（HTTP 404），自动切换到 Jupyter 代理通道（无需 SSH）…\n' >&2

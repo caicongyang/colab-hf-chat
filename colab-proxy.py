@@ -14,6 +14,7 @@ import http.server
 import json
 import os
 import queue
+import requests
 import signal
 import socketserver
 import subprocess
@@ -389,14 +390,45 @@ def main() -> int:
         print(f"找不到 Colab 会话 {session_name}。", file=sys.stderr)
         return 1
 
-    # Upload remote server script if provided (skip when "-" for proxy-only test)
+    # Read local server script and transfer directly via kernel (avoids `colab upload` /api/contents 404s)
     remote_script = ""
+    script_b64 = ""
     if local_script_path != "-":
         remote_script = "/content/colab-hf-chat-server.sh"
-        subprocess.run(
-            [colab_bin, "upload", "-s", session_name, local_script_path, remote_script],
-            check=True,
+        with open(local_script_path, "rb") as sf:
+            script_b64 = base64.b64encode(sf.read()).decode("ascii")
+
+    # Wait for Colab runtime proxy HTTP endpoint to become routable (new GPU runtimes
+    # in some regions return transient HTTP 404/502/503 for 5-25s after Session READY).
+    probe_url = sess.url.rstrip("/") + "/api/sessions"
+    probe_deadline = time.time() + 60
+    last_probe_err = None
+    while time.time() < probe_deadline:
+        try:
+            resp = requests.get(
+                probe_url,
+                headers={
+                    "X-Colab-Runtime-Proxy-Token": sess.token,
+                    "X-Colab-Client-Agent": "colab-cli",
+                },
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                last_probe_err = None
+                break
+            last_probe_err = f"HTTP {resp.status_code}"
+            if resp.status_code not in (404, 502, 503, 504):
+                break
+        except Exception as exc:
+            last_probe_err = str(exc)
+        time.sleep(2)
+    if last_probe_err is not None:
+        print(
+            f"等待 Colab 运行时网关就绪失败（{sess.url} -> {last_probe_err}）。\n"
+            "该节点（常见于部分区域 L4 节点池异常）当前不可达，请重新运行以分配新节点。",
+            file=sys.stderr,
         )
+        return 1
 
     runtime = ColabRuntime(
         url=sess.url,
@@ -406,13 +438,18 @@ def main() -> int:
         session_id=sess.session_id,
     )
 
-    # Inject env vars + register comm target + start remote server script
-    env_setup_lines = ["import json, os"]
+    # Inject env vars + write remote script + register comm target + start remote server script
+    env_setup_lines = ["import base64, json, os"]
     for key in ("HF_XET_HIGH_PERFORMANCE", "HF_TOKEN", "HF_ENDPOINT", "STRATA_SM89_PERF"):
         val = os.environ.get(key)
         if val is not None:
             env_setup_lines.append(f"os.environ[{key!r}] = {val!r}")
     if remote_script:
+        env_setup_lines.append("os.makedirs('/content', exist_ok=True)")
+        env_setup_lines.append(
+            f"open({remote_script!r}, 'wb').write(base64.b64decode({script_b64!r}))"
+        )
+        env_setup_lines.append(f"os.chmod({remote_script!r}, 0o755)")
         env_setup_lines.append(f"os.environ['COLAB_HF_REMOTE_SCRIPT'] = {remote_script!r}")
         env_setup_lines.append(f"os.environ['COLAB_HF_REMOTE_ARGS'] = {json.dumps(remote_args)!r}")
     setup_code = "\n".join(env_setup_lines) + "\n" + REMOTE_AGENT_CODE
