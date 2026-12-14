@@ -57,7 +57,10 @@ prefetch_strata_aria2() {
 echo "正在通过 aria2c（16 并发）预下载 Qwen4-35B-A3B 模型文件…"
 prefetch_strata_aria2 || echo "aria2c 预下载未完成，将由 Strata 内置下载器继续。" >&2
 
-export STRATA_FEED=https://github.com/Niko1221/Strata/releases/download/v0.2.28
+export STRATA_FEED=https://github.com/Niko1221/Strata/releases/download/v0.2.30
+# On NVIDIA L4 (sm_89, 300 GB/s), Strata's default sm_89 perf bundle (tuned for 4090)
+# regresses short-context decode from ~107 tok/s down to ~26 tok/s.
+export STRATA_SM89_PERF="${STRATA_SM89_PERF:-0}"
 curl -fLsS --retry 2 "$STRATA_FEED/install.sh" -o strata-installer.sh
 sh strata-installer.sh
 

@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. On first run, follow the prompt to authorize Colab CLI with your Google account.
-2. Press Enter at the model, backend, context length, GPU, and port prompts to use Strata v0.2.28, `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build), 256K context (262,144 tokens, `q4_0` KV; enter `1` for 32K), an L4 GPU, and local port `8000`. Enter `2` for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or `3` for `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M` (uncensored `llama.cpp`, faster cold start).
+2. Press Enter at the model, backend, context length, GPU, and port prompts to use Strata v0.2.30 (with 2026-12-07 MTP and `STRATA_SM89_PERF=0` for L4), `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build), 256K context (262,144 tokens, `q4_0` KV; enter `1` for 32K), an L4 GPU, and local port `8000`. Enter `2` for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or `3` for `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M` (uncensored `llama.cpp`, faster cold start).
 3. Once **API 已就绪** (API Ready) appears, set your OpenAI-compatible client's Base URL to `http://127.0.0.1:8000/v1` and the model to the API model ID shown in the terminal. If your client requires an API key, enter `local`.
 4. Press **Ctrl+C** when finished to release the GPU session.
 
@@ -90,7 +90,7 @@ Other custom GGUF models launch via vLLM's GGUF plugin, where you can provide th
 
 ## Running Qwen4-35B-A3B on a Single L4
 
-The default Strata v0.2.28 setup uses a 262,144-token (256K) context, concurrency 1, 4-bit (`q4_0`) KV cache, CPU vision, MTP, and reasoning disabled (choose `1` in the wizard or set `COLAB_HF_MAX_MODEL_LEN=32768` for 32K + `int8` KV). Both the model and inference engine are installed on the Colab instance. Strata's API model ID is `qwen4-35b-a3b-ud-iq4_xs`.
+The default Strata v0.2.30 setup (engine 0.1.79, 2026-12-07 MTP weights, with `STRATA_SM89_PERF=0` by default to avoid the RTX 4090 `sm_89` decode regression on L4) uses a 262,144-token (256K) context, concurrency 1, 4-bit (`q4_0`) KV cache, CPU vision, MTP, and reasoning disabled (choose `1` in the wizard or set `COLAB_HF_MAX_MODEL_LEN=32768` for 32K + `int8` KV). Both the model and inference engine are installed on the Colab instance. Strata's API model ID is `qwen4-35b-a3b-ud-iq4_xs`.
 
 You can launch directly from the source directory or preselect `llama.cpp` via an environment variable:
 
@@ -118,8 +118,9 @@ Tested on the same L4 GPU (23,034 MiB visible VRAM), same quantization, and same
 | Text TTFT / short prompt | ~1.33 s | ~1.16 s | ~1.4 s | ~1.31 s | ~1.4 s |
 | Red image recognition | Correct, 1.41 s | Correct, 1.87 s | Correct, 2.23 s | Correct, 1.44 s | Correct, 1.50 s |
 
+- **Strata v0.2.30 256K (SC117 New MTP + `STRATA_SM89_PERF=0`, `q4_0` KV)**: `21,548 / 23,034 MiB` VRAM after launch; short prompt `0.33 s`; Chinese generation **106.6 tok/s** (`97.2 tok/s` end-to-end, `78.2%` MTP accept), Python code **109.2 tok/s** (`96.7 tok/s` end-to-end, `82.7%` MTP accept), red image recognition `0.40 s`; with **216,272 input tokens** (`2,303.4 tok/s` prefill), end-to-end latency was **94.35 s** and the hidden verification code was retrieved accurately.
 - **llama.cpp b12973 128K (SC117 New MTP, `q4_0` KV + CPU vision)**: verified across two runs with ~3 min cold start; Chinese generation **66.9 tok/s**, Python code **73.6 tok/s**, red image recognition `1.43 s`; with **114,475 input tokens** (`1,996.5 tok/s` prefill), end-to-end latency was **59.93 s** and the hidden verification code was retrieved accurately.
-- **Strata v0.2.28 256K (SC117 Abliterated, `q4_0` KV)**: `21,560 / 23,034 MiB` VRAM after launch; Chinese generation **63.2 tok/s**, Python code **72.9 tok/s**, red image recognition `1.90 s`; with **228,875 input tokens** (`2,311.3 tok/s` prefill), end-to-end latency was **101.94 s** and the hidden verification code was retrieved accurately.
+- **Strata v0.2.28 256K (SC117 Old MTP, `q4_0` KV)**: `21,560 / 23,034 MiB` VRAM after launch; Chinese generation **63.2 tok/s**, Python code **72.9 tok/s**, red image recognition `1.90 s`; with **228,875 input tokens** (`2,311.3 tok/s` prefill), end-to-end latency was **101.94 s** and the hidden verification code was retrieved accurately.
 - **Strata v0.2.27 256K (Official, `q4_0` KV)**: with **242,052 input tokens**, end-to-end latency was **122.5 s** and the embedded verification code was returned accurately. Full-VRAM 256K int8 KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
 
 ### Colab Connection Issues
