@@ -126,6 +126,60 @@ exec /tmp/hf-chat/bin/vllm serve "$1" \
 REMOTE
 }
 
+remote_script > "$scratch/remote.sh"
+base_url="http://127.0.0.1:$port/v1"
+startup_timeout=600
+if [[ "$engine" != vLLM ]]; then
+  startup_timeout=1800
+fi
+
+wait_for_api() {
+  local proc_pid="$1"
+  local deadline=$((SECONDS + startup_timeout))
+  while kill -0 "$proc_pid" 2>/dev/null; do
+    if models="$(curl --noproxy '*' -fs --max-time 3 "$base_url/models")" &&
+       printf '%s' "$models" | grep -Fq "\"$served_model\""; then
+      printf '\nAPI 已就绪\nBase URL  %s\n模型       %s\nAPI Key    客户端必填时填 local\n按 Ctrl+C 停止并释放 GPU。\n\n' "$base_url" "$served_model"
+      wait "$proc_pid"
+      return $?
+    fi
+    if (( SECONDS >= deadline )); then
+      echo "等待 API 就绪超过 $((startup_timeout / 60)) 分钟，即将释放 GPU。" >&2
+      return 1
+    fi
+    sleep 3
+  done
+  return 2
+}
+
+start_jupyter_proxy() {
+  local colab_py=""
+  local first_line=""
+  first_line="$(head -n 1 "$colab" 2>/dev/null || true)"
+  if [[ "$first_line" == '#!'* ]]; then
+    colab_py="${first_line#\#!}"
+    colab_py="${colab_py#"${colab_py%%[![:space:]]*}"}"
+    colab_py="${colab_py%% *}"
+  fi
+  if [[ -z "$colab_py" || ! -x "$colab_py" ]]; then
+    colab_py="$(command -v python3)"
+  fi
+  COLAB_BIN="$colab" "$colab_py" "$(dirname "$0")/colab-proxy.py" \
+    "$session" "$port" "$scratch/remote.sh" "$model" "${tokenizer:--}" "$max_model_len" &
+  ssh_pid=$!
+}
+
+if [[ "${COLAB_HF_TRANSPORT:-auto}" == "jupyter" ]]; then
+  echo "使用 Jupyter 代理通道（无需 SSH）启动并转发本地端口 $port…"
+  start_jupyter_proxy
+  if wait_for_api "$ssh_pid"; then
+    exit 0
+  fi
+  wait "$ssh_pid" 2>/dev/null || true
+  echo "Jupyter 代理通道已结束，API 未就绪。" >&2
+  exit 1
+fi
+
 ssh -F /dev/null -T -i "$scratch/key" \
   -o IdentitiesOnly=yes \
   -o "ProxyCommand=$proxy" \
@@ -134,28 +188,25 @@ ssh -F /dev/null -T -i "$scratch/key" \
   -o ExitOnForwardFailure=yes \
   -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
   -L "127.0.0.1:$port:127.0.0.1:8000" \
-  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" < <(remote_script) &
+  root@colab-runtime bash -s -- "$model" "${tokenizer:--}" "$max_model_len" \
+  < "$scratch/remote.sh" 2> >(tee "$scratch/ssh.err" >&2) &
 
 ssh_pid=$!
-base_url="http://127.0.0.1:$port/v1"
-startup_timeout=600
-if [[ "$engine" != vLLM ]]; then
-  startup_timeout=1800
+if wait_for_api "$ssh_pid"; then
+  exit 0
 fi
-deadline=$((SECONDS + startup_timeout))
-while kill -0 "$ssh_pid" 2>/dev/null; do
-  if models="$(curl --noproxy '*' -fs --max-time 3 "$base_url/models")" &&
-     printf '%s' "$models" | grep -Fq "\"$served_model\""; then
-    printf '\nAPI 已就绪\nBase URL  %s\n模型       %s\nAPI Key    客户端必填时填 local\n按 Ctrl+C 停止并释放 GPU。\n\n' "$base_url" "$served_model"
-    wait "$ssh_pid"
-    exit
+wait "$ssh_pid" 2>/dev/null || true
+
+if grep -Eiq 'Endpoint not found \(HTTP 404\)|/colab/ssh' "$scratch/ssh.err" 2>/dev/null; then
+  printf '\n检测到 Colab 运行时未开放 /colab/ssh（HTTP 404），自动切换到 Jupyter 代理通道（无需 SSH）…\n' >&2
+  start_jupyter_proxy
+  if wait_for_api "$ssh_pid"; then
+    exit 0
   fi
-  if (( SECONDS >= deadline )); then
-    echo "等待 API 就绪超过 $((startup_timeout / 60)) 分钟，即将释放 GPU。" >&2
-    exit 1
-  fi
-  sleep 3
-done
-wait "$ssh_pid"
+  wait "$ssh_pid" 2>/dev/null || true
+  echo "Jupyter 代理通道已结束，API 未就绪。" >&2
+  exit 1
+fi
+
 echo "SSH 已结束，API 未就绪。" >&2
 exit 1

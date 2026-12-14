@@ -1,6 +1,6 @@
 {
   "name": "colab-hf-chat",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Run Qwen4 GGUF with Strata or llama.cpp and other supported Hugging Face chat models with vLLM on Colab GPUs, via a local OpenAI-compatible API.",
   "bin": {
     "colab-hf-chat": "cli.cjs"
@@ -15,6 +15,7 @@
     "cli.cjs",
     "wizard.sh",
     "gpu-chat.sh",
+    "colab-proxy.py",
     "qwen4-server.sh",
     "strata-server.sh",
     "deploy.sh",

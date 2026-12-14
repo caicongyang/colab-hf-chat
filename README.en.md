@@ -127,4 +127,5 @@ Tested on the same L4 GPU (23,034 MiB visible VRAM) and request set, comparing e
 ### Colab Connection Issues
 
 - If Colab returns HTTP 503 during GPU allocation, the CLI reports that Colab is temporarily unavailable; retry launching the CLI later.
+- If a Colab runtime does not expose `/colab/ssh` (HTTP 404), the CLI **automatically falls back to its built-in Jupyter proxy channel (no SSH required)** with full SSE streaming support. You can also force this transport with `COLAB_HF_TRANSPORT=jupyter colab-hf-chat`.
 - If `colab ssh` returns HTTP 403 after allocation succeeds, check whether your local Colab CLI includes the SSH handshake fix, which preserves existing account authorization and SSH key verification. [Upstream fix PR](https://github.com/googlecolab/google-colab-cli/pull/325)

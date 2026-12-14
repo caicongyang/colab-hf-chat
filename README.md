@@ -127,4 +127,5 @@ COLAB_HF_MAX_MODEL_LEN=32768 colab-hf-chat
 ### Colab 连接问题
 
 - Colab 分配 GPU 返回 HTTP 503 时，CLI 会提示「Colab 暂时不可用」，可以稍后重新启动 CLI。
+- 如果 Colab 运行时未开放 `/colab/ssh`（返回 HTTP 404），CLI 会**自动切换为内置 Jupyter 代理通道（无需 SSH）**完成启动与本地端口转发（支持完整 SSE 流式输出），无需手动干预；也可通过 `COLAB_HF_TRANSPORT=jupyter colab-hf-chat` 强制使用该通道。
 - 分配成功后如果 `colab ssh` 返回 HTTP 403，检查本机 Colab CLI 是否包含 SSH 握手修复。该修复保留原有的账号授权和 SSH 密钥验证。[上游修复提案](https://github.com/googlecolab/google-colab-cli/pull/325)
