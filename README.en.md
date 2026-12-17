@@ -24,7 +24,7 @@ colab-hf-chat
 ```
 
 1. On first run, follow the prompt to authorize Colab CLI with your Google account.
-2. Press Enter at the model, backend, context length, GPU, and port prompts to use Strata v0.2.30 (with 2026-12-07 MTP and `STRATA_SM89_PERF=0` for L4), `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build), 256K context (262,144 tokens, `q4_0` KV; enter `1` for 32K), an L4 GPU, and local port `8000`. Enter `2` for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or `3` for `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M` (uncensored `llama.cpp`, faster cold start).
+2. Press Enter at the model, backend, context length, GPU, and port prompts to use Strata v0.2.32 (unified main engine `0.1.81` + 2026-12-07 MTP + automatic 100% PLE RAM cache warming), `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF:UD-IQ4_XS` (default uncensored build), 256K context (262,144 tokens, `q4_0` KV; enter `1` for 32K), an L4 GPU, and local port `8000`. Enter `2` for the official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`, or `3` for `dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF:Q4_K_M` (uncensored `llama.cpp`, faster cold start).
 3. Once **API 已就绪** (API Ready) appears, set your OpenAI-compatible client's Base URL to `http://127.0.0.1:8000/v1` and the model to the API model ID shown in the terminal. If your client requires an API key, enter `local`.
 4. Press **Ctrl+C** when finished to release the GPU session.
 
@@ -90,7 +90,7 @@ Other custom GGUF models launch via vLLM's GGUF plugin, where you can provide th
 
 ## Running Qwen4-35B-A3B on a Single L4
 
-The default Strata v0.2.30 setup (engine 0.1.79, 2026-12-07 MTP weights, with `STRATA_SM89_PERF=0` by default to avoid the RTX 4090 `sm_89` decode regression on L4) uses a 262,144-token (256K) context, concurrency 1, 4-bit (`q4_0`) KV cache, CPU vision, MTP, and reasoning disabled (choose `1` in the wizard or set `COLAB_HF_MAX_MODEL_LEN=32768` for 32K + `int8` KV). Both the model and inference engine are installed on the Colab instance. Strata's API model ID is `qwen4-35b-a3b-ud-iq4_xs`.
+The default Strata v0.2.32 setup (unified main engine `0.1.81`, 2026-12-07 MTP weights; automatically evicts stale file page caches and warms 100% of the `11.52 GB` PLE table into RAM after launch to avoid SSD page faults when Colab disallows `mlock`) uses a 262,144-token (256K) context, concurrency 1, 4-bit (`q4_0`) KV cache, CPU vision, MTP, and reasoning disabled (choose `1` in the wizard or set `COLAB_HF_MAX_MODEL_LEN=32768` for 32K + `int8` KV). Both the model and inference engine are installed on the Colab instance. Strata's API model ID is `qwen4-35b-a3b-ud-iq4_xs`.
 
 You can launch directly from the source directory or preselect `llama.cpp` via an environment variable:
 
@@ -111,16 +111,16 @@ COLAB_HF_MAX_MODEL_LEN=32768 colab-hf-chat
 
 Tested on the same L4 GPU (23,034 MiB visible VRAM) and request set, comparing each route at its verified **maximum context length**. All benchmarks ran with reasoning disabled and a 256-token output limit for both generation tests; generated code was used for speed measurement and not executed.
 
-| Metric | Strata v0.2.30 (SC117 New MTP, **256K**) | llama.cpp b12973 (SC117 New MTP, **128K**) | Strata v0.2.28 (SC117 Old MTP, **256K**) | llama.cpp (dealignai Q4_K_M, **32K**) |
+| Metric | Strata v0.2.32 (SC117 New MTP + 100% PLE RAM, **256K**) | llama.cpp b12973 (SC117 New MTP, **128K**) | Strata v0.2.28 (SC117 Old MTP, **256K**) | llama.cpp (dealignai Q4_K_M, **32K**) |
 | --- | ---: | ---: | ---: | ---: |
 | Context / KV cache | **256K** (`q4_0` KV) | 128K (`q4_0` KV) | 256K (`q4_0` KV) | 32K (`q8_0` KV) |
-| Chinese generation (256 tok) | **106.6 tok/s** | 66.9 tok/s | 63.2 tok/s | 49.3 tok/s |
-| Python code generation (256 tok) | **109.2 tok/s** | 73.6 tok/s | 72.9 tok/s | 50.1 tok/s |
-| Short prompt latency | **0.33 s** | ~1.33 s | ~1.24 s | ~1.31 s |
-| Red image recognition (CPU vision) | Correct, **0.40 s** | Correct, 1.43 s | Correct, 1.90 s | Correct, 1.44 s |
-| Long-context needle test | **216,272 tok** / 94.35 s (2,303.4 tok/s, hit) | 114,475 tok / 59.93 s (1,996.5 tok/s, hit) | 228,875 tok / 101.94 s (2,311.3 tok/s, hit) | — |
+| Chinese generation (256 tok, unseen) | **98.5 tok/s** (warm 107.3) | 66.9 tok/s | 63.2 tok/s | 49.3 tok/s |
+| Python code generation (256 tok, unseen) | **110.8 tok/s** | 73.6 tok/s | 72.9 tok/s | 50.1 tok/s |
+| Short prompt prefill | **0.24 s** | ~1.33 s | ~1.24 s | ~1.31 s |
+| Red image recognition (CPU vision) | Correct, 1.92 s | Correct, 1.43 s | Correct, 1.90 s | Correct, 1.44 s |
+| Long-context needle test | **216,272 tok** / 100.86 s (2,243.3 tok/s, hit) | 114,475 tok / 59.93 s (1,996.5 tok/s, hit) | 228,875 tok / 101.94 s (2,311.3 tok/s, hit) | — |
 
-- **Strata v0.2.30 256K**: `21,548 / 23,034 MiB` VRAM after launch, using the 2026-12-07 MTP weights (`78.2%` Chinese / `82.7%` Python MTP acceptance) with `STRATA_SM89_PERF=0` enabled by default to avoid the RTX 4090 `sm_89` decode regression on L4.
+- **Strata v0.2.32 256K**: `21,606 / 23,034 MiB` VRAM after launch, pinned to the official 2026-12-07 MTP revision (`252c8a4e`); because Colab containers disallow `mlock`, `strata-server.sh` automatically evicts unrelated file caches (`POSIX_FADV_DONTNEED`) and pre-warms 100% of the `11.52 GB` PLE table into RAM (~15 s), boosting brand-new unseen prompts from `26.5 / 28.5 tok/s` to **98.5 / 110.8 tok/s**.
 - **llama.cpp b12973 128K**: verified across two runs with ~3 min cold start (`q4_0` KV + CPU vision + Flash Attention enabled automatically).
 - **Official `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS`**: also verified on Strata 256K (`q4_0` KV) with **242,052 input tokens** (`122.5 s` end-to-end, exact needle hit). Full-VRAM 256K `int8` KV and the original post's RTX 3090 peak throughput were not tested on Colab L4.
 

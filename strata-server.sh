@@ -41,7 +41,7 @@ aria2_fetch() {
 
 prefetch_strata_aria2() {
   ensure_aria2
-  local rev="85a51187d937d87d799be9a10fa30732ee31432c"
+  local rev="252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c"
   local url_base="$hf_base/unsloth/Qwen4-35B-A3B-GGUF/resolve/$rev"
   aria2_fetch "$model_dir" "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" \
     "$url_base/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
@@ -57,12 +57,43 @@ prefetch_strata_aria2() {
 echo "正在通过 aria2c（16 并发）预下载 Qwen4-35B-A3B 模型文件…"
 prefetch_strata_aria2 || echo "aria2c 预下载未完成，将由 Strata 内置下载器继续。" >&2
 
-export STRATA_FEED=https://github.com/Niko1221/Strata/releases/download/v0.2.30
-# On NVIDIA L4 (sm_89, 300 GB/s), Strata's default sm_89 perf bundle (tuned for 4090)
-# regresses short-context decode from ~107 tok/s down to ~26 tok/s.
-export STRATA_SM89_PERF="${STRATA_SM89_PERF:-0}"
+export STRATA_FEED=https://github.com/Niko1221/Strata/releases/download/v0.2.32
+# Allow Strata to mlock the 10.7 GiB PLE table in RAM when permitted, preventing
+# page-cache eviction during expert-arena loading (cold PLE drops decode to ~27 tok/s).
+ulimit -l unlimited 2>/dev/null || true
 curl -fLsS --retry 2 "$STRATA_FEED/install.sh" -o strata-installer.sh
 sh strata-installer.sh
+
+evict_and_warm_ple() {
+  local warm="${1:-0}"
+  python3 - "$model_dir" "$warm" <<'PY' || true
+import os, sys, time
+mdir = sys.argv[1]
+warm = sys.argv[2] == "1"
+ple = os.path.abspath(os.path.join(mdir, "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"))
+for root_dir in ("/content", os.path.expanduser("~/.local")):
+    for dirpath, _, filenames in os.walk(root_dir):
+        for fn in filenames:
+            p = os.path.abspath(os.path.join(dirpath, fn))
+            if p == ple:
+                continue
+            try:
+                if os.stat(p).st_size >= 1_000_000:
+                    fd = os.open(p, os.O_RDONLY)
+                    try:
+                        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+                    finally:
+                        os.close(fd)
+            except OSError:
+                pass
+if warm and os.path.exists(ple):
+    t0 = time.perf_counter()
+    with open(ple, "rb") as f:
+        while f.read(16 * 1024 * 1024):
+            pass
+    print(f"已将 11.5 GB PLE 词表全量预热至内存（{time.perf_counter() - t0:.1f}s）。", flush=True)
+PY
+}
 
 strata="$HOME/.local/bin/strata"
 if [[ "$is_sc117" == 1 ]]; then
@@ -94,10 +125,12 @@ if [[ "$is_sc117" == 1 ]]; then
     --compat-bf16
 fi
 
+evict_and_warm_ple 0
 "$strata" launch --family qwen4-35b-a3b --model ud-iq4_xs \
   --data-dir "$data_dir" \
   --context "$context" --kv "$kv" --vision cpu --mtp on --parallel 1 --effort off \
   --tune skip --access local --port 8000 --no-tui --yes
+evict_and_warm_ple 1
 
 # The launcher returns after starting a background service. Keep SSH open
 # for port forwarding and let the local CLI release this Colab session.
